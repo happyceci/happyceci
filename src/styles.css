@@ -45,3 +45,61 @@ h1 {
   color: #57534e;
   font-size: clamp(1rem, 2vw, 1.25rem);
 }
+\n
+@keyframes rise {
+  0% {
+    transform: translateY(0) scale(0.8);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.8;
+  }
+  80% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translateY(-560px) scale(1.2);
+    opacity: 0;
+  }
+}
+
+@keyframes floatJelly {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-25px) rotate(8deg);
+  }
+}
+
+@keyframes spinSlow {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  25% {
+    transform: rotate(15deg) scale(1.1);
+  }
+  75% {
+    transform: rotate(-15deg) scale(1.1);
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@keyframes wiggle {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(25deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spinSlow 0.6s infinite ease-in-out;
+}
+
+.animate-wiggle {
+  animation: wiggle 0.4s infinite ease-in-out;
+}
