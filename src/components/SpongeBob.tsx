@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 
 export function SpongeBob() {
   const [pos, setPos] = useState({ x: 120, y: 180 });
@@ -8,10 +8,10 @@ export function SpongeBob() {
   const [quote, setQuote] = useState("I'm ready! I'm ready!");
   const [showQuote, setShowQuote] = useState(true);
   const [bubbles, setBubbles] = useState<Array<{ id: number; left: number; size: number; duration: number }>>([]);
-  const [jellyfish, setJellyfish] = useState<Array<{ id: number; top: number; left: number }>>([
+  const jellyfish = [
     { id: 1, top: 40, left: 30 },
     { id: 2, top: 100, left: 75 }
-  ]);
+  ];
 
   const quotes = [
     "I'm ready! I'm ready!",

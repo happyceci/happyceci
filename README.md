@@ -16,6 +16,12 @@ Build the production app with:
 npm run build
 ```
 
+## Commit checks
+
+Running `npm install` configures the repository's pre-commit hook. Every commit
+runs TypeScript checks and a production build; Git rejects the commit if either
+check fails.
+
 ## Deploy to Cloudflare Workers
 
 This project uses the Cloudflare Vite plugin (configured in `vite.config.ts`) and `wrangler.jsonc`:
