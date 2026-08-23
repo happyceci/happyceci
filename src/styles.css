@@ -729,3 +729,430 @@ button {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* === Extended SpongeBob Actions & Animations === */
+
+.action-buttons-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
+}
+
+@media (max-width: 600px) {
+  .action-buttons-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.action-buttons-grid button {
+  padding: 8px 10px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  backdrop-filter: blur(4px);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.action-buttons-grid button:hover {
+  background: rgba(255, 255, 255, 0.38);
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.25);
+}
+
+.action-buttons-grid button.is-active {
+  background: #ffcc00;
+  color: #1a3a5f;
+  border-color: #ffe680;
+  text-shadow: none;
+  box-shadow: 0 0 16px rgba(255, 204, 0, 0.7);
+  transform: scale(1.05);
+}
+
+.utility-row {
+  margin-top: 8px;
+}
+
+/* --- Action Animations on Sponge Figure --- */
+
+/* 1. Somersault Flip */
+.sponge-figure.is-flip {
+  animation: sponge-flip 1.4s cubic-bezier(0.35, 0.1, 0.25, 1);
+}
+
+@keyframes sponge-flip {
+  0% {
+    transform: translateY(0) rotate(0deg) scale(1, 1);
+  }
+  20% {
+    transform: translateY(-25px) rotate(-45deg) scale(0.9, 1.15);
+  }
+  50% {
+    transform: translateY(-75px) rotate(-180deg) scale(1.1, 0.9);
+  }
+  80% {
+    transform: translateY(-20px) rotate(-315deg) scale(0.95, 1.1);
+  }
+  92% {
+    transform: translateY(6px) rotate(-360deg) scale(1.2, 0.8);
+  }
+  100% {
+    transform: translateY(0) rotate(-360deg) scale(1, 1);
+  }
+}
+
+/* 2. Karate Master */
+.sponge-figure.is-karate {
+  animation: sponge-karate 0.22s ease-in-out infinite alternate;
+}
+
+.sponge-figure.is-karate .sponge-arm-left {
+  animation: karate-chop-left 0.22s ease-in-out infinite alternate !important;
+}
+
+.sponge-figure.is-karate .sponge-arm-right {
+  animation: karate-chop-right 0.22s ease-in-out infinite alternate !important;
+}
+
+@keyframes sponge-karate {
+  0% {
+    transform: rotate(-6deg) translateX(-4px) scaleX(1.05);
+  }
+  100% {
+    transform: rotate(6deg) translateX(4px) scaleX(0.95);
+  }
+}
+
+@keyframes karate-chop-left {
+  0% {
+    transform: rotate(-70deg) translateY(-8px);
+  }
+  100% {
+    transform: rotate(25deg) translateY(6px);
+  }
+}
+
+@keyframes karate-chop-right {
+  0% {
+    transform: rotate(30deg) translateY(6px);
+  }
+  100% {
+    transform: rotate(-65deg) translateY(-8px);
+  }
+}
+
+.fx-karate {
+  position: absolute;
+  top: -20px;
+  left: -20px;
+  right: -20px;
+  bottom: -20px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.karate-slash {
+  position: absolute;
+  height: 4px;
+  background: linear-gradient(90deg, transparent, #ff3366, #ffea00, transparent);
+  border-radius: 4px;
+  opacity: 0.85;
+  filter: drop-shadow(0 0 6px #ff3366);
+}
+
+.karate-slash.slash-1 {
+  width: 90px;
+  top: 30%;
+  left: -15px;
+  transform: rotate(-25deg);
+  animation: slash-fade 0.3s ease-in-out infinite alternate;
+}
+
+.karate-slash.slash-2 {
+  width: 80px;
+  top: 55%;
+  right: -15px;
+  transform: rotate(35deg);
+  animation: slash-fade 0.3s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes slash-fade {
+  0% { opacity: 0.2; transform: scaleX(0.7) rotate(-25deg); }
+  100% { opacity: 1; transform: scaleX(1.1) rotate(-25deg); }
+}
+
+/* 3. Rainbow Imagination */
+.sponge-figure.is-imagination {
+  animation: sponge-imagination 2.2s ease-in-out infinite;
+}
+
+.sponge-figure.is-imagination .sponge-arm-left {
+  transform: rotate(-75deg) translateY(-14px) !important;
+}
+
+.sponge-figure.is-imagination .sponge-arm-right {
+  transform: rotate(75deg) translateY(-14px) !important;
+}
+
+@keyframes sponge-imagination {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+    filter: drop-shadow(0 0 12px rgba(255, 220, 100, 0.6));
+  }
+  50% {
+    transform: translateY(-16px) scale(1.06);
+    filter: drop-shadow(0 0 24px rgba(255, 100, 220, 0.9));
+  }
+}
+
+.fx-imagination {
+  position: absolute;
+  top: -55px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 170px;
+  height: 90px;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.rainbow-arch {
+  width: 100%;
+  height: 100%;
+  border-radius: 90px 90px 0 0;
+  border-top: 10px solid #ff477e;
+  border-left: 10px solid #ff9e00;
+  border-right: 10px solid #70e000;
+  background: radial-gradient(circle at 50% 100%, transparent 60%, rgba(58, 134, 255, 0.45) 75%, rgba(131, 56, 236, 0.5) 100%);
+  box-shadow: 0 0 20px rgba(255, 215, 0, 0.7);
+  animation: rainbow-pulse 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes rainbow-pulse {
+  0% {
+    transform: scale(0.92);
+    filter: hue-rotate(0deg) brightness(1);
+  }
+  100% {
+    transform: scale(1.08);
+    filter: hue-rotate(90deg) brightness(1.3);
+  }
+}
+
+.fx-star {
+  position: absolute;
+  font-size: 1.2rem;
+  animation: star-float 1.5s ease-in-out infinite alternate;
+}
+
+.fx-star.star-1 { top: 0; left: 10px; animation-delay: 0s; }
+.fx-star.star-2 { top: -15px; left: 75px; animation-delay: 0.4s; font-size: 1.5rem; }
+.fx-star.star-3 { top: 5px; right: 10px; animation-delay: 0.8s; }
+
+@keyframes star-float {
+  0% { transform: translateY(0) scale(0.8) rotate(0deg); opacity: 0.5; }
+  100% { transform: translateY(-10px) scale(1.3) rotate(45deg); opacity: 1; }
+}
+
+/* 4. Bahaha Laugh */
+.sponge-figure.is-laugh {
+  animation: sponge-laugh 0.16s ease-in-out infinite alternate;
+}
+
+@keyframes sponge-laugh {
+  0% {
+    transform: translateY(0) scale(1.04, 0.94) rotate(-2deg);
+  }
+  100% {
+    transform: translateY(-8px) scale(0.96, 1.05) rotate(2deg);
+  }
+}
+
+.fx-laugh {
+  position: absolute;
+  top: -30px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.laugh-burst {
+  background: #ffcc00;
+  color: #1a3a5f;
+  font-weight: 900;
+  font-size: 0.75rem;
+  padding: 3px 6px;
+  border-radius: 8px;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+  animation: laugh-bubble 0.7s ease-out infinite;
+}
+
+.laugh-burst.b1 { animation-delay: 0s; }
+.laugh-burst.b2 { animation-delay: 0.25s; font-size: 0.9rem; }
+.laugh-burst.b3 { animation-delay: 0.45s; }
+
+@keyframes laugh-bubble {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.6);
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-28px) scale(1.15) rotate(15deg);
+  }
+}
+
+/* 5. Jellyfishing */
+.sponge-figure.is-jellyfishing {
+  animation: sponge-jellyfishing 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes sponge-jellyfishing {
+  0% {
+    transform: translateY(0) rotate(-4deg);
+  }
+  50% {
+    transform: translateY(-18px) rotate(6deg) scale(1.02);
+  }
+  100% {
+    transform: translateY(-2px) rotate(-2deg);
+  }
+}
+
+.fx-jellyfishing {
+  position: absolute;
+  top: -15px;
+  right: -25px;
+  width: 50px;
+  height: 60px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.jelly-net {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 3px solid #ffcc00;
+  background: rgba(255, 255, 255, 0.25);
+  box-shadow: inset 0 0 6px rgba(255, 204, 0, 0.6);
+  animation: net-swing 0.7s ease-in-out infinite alternate;
+}
+
+.jelly-net::after {
+  content: '';
+  position: absolute;
+  width: 4px;
+  height: 40px;
+  background: #d4a373;
+  top: 24px;
+  left: 14px;
+  border-radius: 2px;
+  transform: rotate(-25deg);
+}
+
+@keyframes net-swing {
+  0% { transform: rotate(-20deg) translate(-5px, -5px); }
+  100% { transform: rotate(35deg) translate(8px, 6px); }
+}
+
+.chase-jelly {
+  position: absolute;
+  top: -10px;
+  left: -20px;
+  width: 18px;
+  height: 18px;
+  background: #ff82c8;
+  border-radius: 50% 50% 25% 25%;
+  animation: chase-jelly-wiggle 0.9s ease-in-out infinite alternate;
+  box-shadow: 0 0 10px rgba(255, 130, 200, 0.8);
+}
+
+@keyframes chase-jelly-wiggle {
+  0% { transform: translate(0, 0) scale(0.9); }
+  100% { transform: translate(15px, -15px) scale(1.1); }
+}
+
+/* 6. Bubble Blowing Routine */
+.sponge-figure.is-bubble {
+  animation: sponge-bubble 1.6s ease-in-out infinite;
+}
+
+@keyframes sponge-bubble {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(-15deg) scale(1.05, 0.95); }
+  50% { transform: rotate(15deg) translateY(-8px) scale(0.95, 1.05); }
+  75% { transform: rotate(0deg) scale(1.1); }
+}
+
+.fx-bubble {
+  position: absolute;
+  top: 10px;
+  right: -20px;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.bubble-wand {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #00f0ff;
+  border-radius: 50%;
+  position: relative;
+  background: rgba(0, 240, 255, 0.3);
+}
+
+.bubble-wand::after {
+  content: '';
+  position: absolute;
+  width: 2px;
+  height: 20px;
+  background: #00f0ff;
+  top: 12px;
+  left: 5px;
+}
+
+.blown-bubble {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.9), rgba(0, 240, 255, 0.5) 45%, rgba(255, 100, 230, 0.4) 80%, rgba(0, 240, 255, 0.8) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.6);
+  animation: blown-float 1.8s ease-out infinite;
+}
+
+.blown-bubble.bb-1 { width: 22px; height: 22px; top: -10px; left: 10px; animation-delay: 0s; }
+.blown-bubble.bb-2 { width: 16px; height: 16px; top: -24px; left: 28px; animation-delay: 0.5s; }
+.blown-bubble.bb-3 { width: 28px; height: 28px; top: -42px; left: 18px; animation-delay: 0.9s; }
+
+@keyframes blown-float {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) translate(0, 0);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.3) translate(25px, -60px);
+  }
+}
