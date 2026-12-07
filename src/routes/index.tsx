@@ -7,13 +7,13 @@ export const Route = createFileRoute("/")({
 
 type AnimalKind = "cat" | "dog" | "bunny" | "bear" | "fox" | "penguin";
 
-const animals: { kind: AnimalKind; color: string; position: string }[] = [
-  { kind: "cat", color: "peach", position: "animal-top-left" },
-  { kind: "dog", color: "blue", position: "animal-top-right" },
-  { kind: "bunny", color: "green", position: "animal-middle-left" },
-  { kind: "bear", color: "yellow", position: "animal-middle-right" },
-  { kind: "fox", color: "pink", position: "animal-bottom-left" },
-  { kind: "penguin", color: "lavender", position: "animal-bottom-right" },
+const animals: { kind: AnimalKind; position: string }[] = [
+  { kind: "cat", position: "animal-top-left" },
+  { kind: "dog", position: "animal-top-right" },
+  { kind: "bunny", position: "animal-middle-left" },
+  { kind: "bear", position: "animal-middle-right" },
+  { kind: "fox", position: "animal-bottom-left" },
+  { kind: "penguin", position: "animal-bottom-right" },
 ];
 
 function AnimalArt({ kind }: { kind: AnimalKind }) {
@@ -80,13 +80,13 @@ function Home() {
       <section className="hero-stage">
         <a className="wordmark" href="/" aria-label="Happy home">Happy<span>✳</span></a>
         {animals.map((animal) => (
-          <div className={`floating-animal ${animal.position} picture-${animal.color}`} key={animal.kind}>
+          <div className={`floating-animal ${animal.position}`} key={animal.kind}>
             <AnimalArt kind={animal.kind} />
           </div>
         ))}
         <div className="hero-copy">
           <p className="eyebrow">A little corner of joy</p>
-          <h1>Happy</h1>
+          <h1>Animal<br />games</h1>
           <p className="intro">A little world filled with lovely animal friends.</p>
           <button className="start-button" type="button" onClick={() => setStarted(true)}>
             Start <span aria-hidden="true">→</span>
@@ -99,7 +99,7 @@ function Home() {
       {started && (
         <section className="animal-gallery" aria-label="Cute animal friends">
           {animals.map((animal) => (
-            <div className={`gallery-picture picture-${animal.color}`} key={animal.kind}>
+            <div className="gallery-picture" key={animal.kind}>
               <AnimalArt kind={animal.kind} />
             </div>
           ))}
