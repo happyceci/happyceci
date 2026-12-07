@@ -1,26 +1,22 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/")({
   component: Home,
 });
 
-type Animal = {
-  name: string;
-  note: string;
-  color: string;
-  kind: "cat" | "dog" | "bunny" | "bear" | "fox" | "penguin";
-};
+type AnimalKind = "cat" | "dog" | "bunny" | "bear" | "fox" | "penguin";
 
-const animals: Animal[] = [
-  { name: "Mochi", note: "A little daydreamer", color: "peach", kind: "cat" },
-  { name: "Biscuit", note: "Professional tail-wagger", color: "blue", kind: "dog" },
-  { name: "Clover", note: "Loves soft mornings", color: "green", kind: "bunny" },
-  { name: "Teddy", note: "Your cozy companion", color: "yellow", kind: "bear" },
-  { name: "Pip", note: "Curious about everything", color: "pink", kind: "fox" },
-  { name: "Pebble", note: "Small steps, big heart", color: "lavender", kind: "penguin" },
+const animals: { kind: AnimalKind; color: string; position: string }[] = [
+  { kind: "cat", color: "peach", position: "animal-top-left" },
+  { kind: "dog", color: "blue", position: "animal-top-right" },
+  { kind: "bunny", color: "green", position: "animal-middle-left" },
+  { kind: "bear", color: "yellow", position: "animal-middle-right" },
+  { kind: "fox", color: "pink", position: "animal-bottom-left" },
+  { kind: "penguin", color: "lavender", position: "animal-bottom-right" },
 ];
 
-function AnimalArt({ kind }: { kind: Animal["kind"] }) {
+function AnimalArt({ kind }: { kind: AnimalKind }) {
   const common = { stroke: "#493f3b", strokeWidth: 5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
     <svg className={`animal-art animal-${kind}`} viewBox="0 0 220 190" role="img" aria-label={`Cute illustrated ${kind}`}>
@@ -77,30 +73,38 @@ function AnimalArt({ kind }: { kind: Animal["kind"] }) {
 }
 
 function Home() {
+  const [started, setStarted] = useState(false);
+
   return (
     <main className="home-page">
-      <header className="site-header">
+      <section className="hero-stage">
         <a className="wordmark" href="/" aria-label="Happy home">Happy<span>✳</span></a>
-        <p className="eyebrow">A little corner of joy</p>
-        <h1>Small friends.<br /><span>Big smiles.</span></h1>
-        <p className="intro">A happy little collection of animal friends, made to brighten your day.</p>
-      </header>
-
-      <section className="animal-gallery" aria-label="Cute animal gallery">
         {animals.map((animal) => (
-          <article className="animal-card" key={animal.kind}>
-            <div className={`animal-picture picture-${animal.color}`}>
-              <AnimalArt kind={animal.kind} />
-              <span className="sparkle sparkle-one">✦</span>
-              <span className="sparkle sparkle-two">✧</span>
-            </div>
-            <div className="animal-caption">
-              <h2>{animal.name}</h2>
-              <p>{animal.note}</p>
-            </div>
-          </article>
+          <div className={`floating-animal ${animal.position} picture-${animal.color}`} key={animal.kind}>
+            <AnimalArt kind={animal.kind} />
+          </div>
         ))}
+        <div className="hero-copy">
+          <p className="eyebrow">A little corner of joy</p>
+          <h1>Happy</h1>
+          <p className="intro">A little world filled with lovely animal friends.</p>
+          <button className="start-button" type="button" onClick={() => setStarted(true)}>
+            Start <span aria-hidden="true">→</span>
+          </button>
+        </div>
+        <span className="hero-sparkle sparkle-a" aria-hidden="true">✦</span>
+        <span className="hero-sparkle sparkle-b" aria-hidden="true">✧</span>
       </section>
+
+      {started && (
+        <section className="animal-gallery" aria-label="Cute animal friends">
+          {animals.map((animal) => (
+            <div className={`gallery-picture picture-${animal.color}`} key={animal.kind}>
+              <AnimalArt kind={animal.kind} />
+            </div>
+          ))}
+        </section>
+      )}
 
       <footer className="site-footer">Made with a little extra happy <span>♥</span></footer>
     </main>
