@@ -10,7 +10,7 @@ function Home() {
     <div className="home-page">
       <header className="site-header">
         <p className="welcome-pill">🍍 Welcome to Bikini Bottom 🍍</p>
-        <h1>happyceci</h1>
+        <h1>Happy</h1>
         <p className="site-intro">
           Meet SpongeBob in his underwater playground. Drag him around, use the controls,
           or turn on auto mode and let him explore.
@@ -22,7 +22,7 @@ function Home() {
       </main>
 
       <footer className="site-footer">
-        Made for happyceci · Click SpongeBob for a surprise.
+        Made for Happy · Click SpongeBob for a surprise.
       </footer>
     </div>
   );
