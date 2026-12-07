@@ -3,7 +3,7 @@
 }
 
 :root {
-  color: #172033;
+  color: #292521;
   background: #fff;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-synthesis: none;
@@ -17,6 +17,7 @@ body {
   min-width: 320px;
   min-height: 100%;
   margin: 0;
+  background: #fff;
 }
 
 body {
@@ -24,18 +25,190 @@ body {
 }
 
 .home-page {
-  display: grid;
+  width: min(1120px, 100%);
   min-height: 100vh;
-  place-items: center;
-  padding: 24px;
+  margin: 0 auto;
+  padding: 28px 40px 24px;
   background: #fff;
 }
 
-.home-page h1 {
-  margin: 0;
-  color: #172033;
-  font-size: clamp(3.5rem, 12vw, 7rem);
+.site-header {
+  position: relative;
+  padding: 18px 0 48px;
+  text-align: center;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #292521;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  text-decoration: none;
+}
+
+.wordmark span {
+  color: #f0a36f;
+  font-size: 1.3rem;
+}
+
+.eyebrow {
+  margin: 35px 0 13px;
+  color: #b27c62;
+  font-size: .72rem;
   font-weight: 750;
-  letter-spacing: -0.075em;
-  line-height: 1;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+}
+
+.site-header h1 {
+  margin: 0;
+  color: #292521;
+  font-size: clamp(3rem, 7vw, 5.2rem);
+  font-weight: 780;
+  letter-spacing: -.075em;
+  line-height: .98;
+}
+
+.site-header h1 span {
+  color: #e99c76;
+}
+
+.intro {
+  max-width: 430px;
+  margin: 20px auto 0;
+  color: #827a73;
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+.animal-gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 34px 26px;
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.animal-card {
+  min-width: 0;
+}
+
+.animal-picture {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  aspect-ratio: 1.18 / 1;
+  place-items: center;
+  border-radius: 22px;
+}
+
+.picture-peach { background: #fff0e5; }
+.picture-blue { background: #eaf3fa; }
+.picture-green { background: #edf4e9; }
+.picture-yellow { background: #fbf3dc; }
+.picture-pink { background: #faeaf0; }
+.picture-lavender { background: #f0edfa; }
+
+.animal-art {
+  z-index: 1;
+  width: min(82%, 230px);
+  height: 88%;
+  overflow: visible;
+  filter: drop-shadow(0 7px 1px rgb(75 55 40 / 5%));
+}
+
+.sparkle {
+  position: absolute;
+  color: rgb(177 130 100 / 55%);
+  font-size: 22px;
+}
+
+.sparkle-one {
+  top: 17%;
+  left: 15%;
+}
+
+.sparkle-two {
+  right: 14%;
+  bottom: 17%;
+  font-size: 28px;
+}
+
+.animal-caption {
+  padding: 13px 3px 0;
+}
+
+.animal-caption h2 {
+  margin: 0;
+  color: #38312d;
+  font-size: 1.05rem;
+  font-weight: 750;
+  letter-spacing: -.025em;
+}
+
+.animal-caption p {
+  margin: 5px 0 0;
+  color: #91877f;
+  font-size: .85rem;
+  line-height: 1.5;
+}
+
+.site-footer {
+  padding: 54px 0 10px;
+  color: #a49a91;
+  font-size: .82rem;
+  text-align: center;
+}
+
+.site-footer span {
+  color: #e99c76;
+}
+
+@media (max-width: 700px) {
+  .home-page {
+    padding: 20px 20px 22px;
+  }
+
+  .site-header {
+    padding: 14px 0 34px;
+  }
+
+  .eyebrow {
+    margin-top: 28px;
+  }
+
+  .animal-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 25px 15px;
+  }
+
+  .animal-picture {
+    border-radius: 17px;
+  }
+
+  .animal-caption h2 {
+    font-size: .98rem;
+  }
+
+  .animal-caption p {
+    font-size: .78rem;
+  }
+
+  .site-footer {
+    padding-top: 40px;
+  }
+}
+
+@media (max-width: 360px) {
+  .home-page {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .animal-gallery {
+    gap: 22px 12px;
+  }
 }
