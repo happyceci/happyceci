@@ -253,3 +253,8 @@ body { min-height: 100vh; }
 .game-choice:hover { background: #faf7f4; }
 .game-choice:focus-visible { outline: 3px solid #e99c76; outline-offset: 4px; }
 @media (max-width: 600px) { .game-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } }
+
+.start-button { text-decoration: none; }
+#game-selection { display: none; min-height: calc(100vh - 48px); }
+#game-selection:target { display: grid; }
+#game-selection:target ~ .hero-stage, #game-selection:target ~ .site-footer { display: none; }
