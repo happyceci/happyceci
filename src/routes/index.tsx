@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/")({
@@ -195,22 +194,15 @@ function AnimalArt({ kind }: { kind: AnimalKind }) {
 }
 
 function Home() {
-  const [started, setStarted] = useState(false);
-
-  if (started) {
-    return (
-      <main className="home-page game-selection">
+  return (
+    <main className="home-page">
+      <section id="game-selection" className="game-selection">
         <section className="game-buttons" aria-label="Game choices">
           {Array.from({ length: 6 }, (_, index) => (
             <button key={index} type="button" className="game-choice" aria-label={`Game choice ${index + 1}`} />
           ))}
         </section>
-      </main>
-    );
-  }
-
-  return (
-    <main className="home-page">
+      </section>
       <section className="hero-stage">
         <a className="wordmark" href="/" aria-label="Happy home">Happy<span>✳</span></a>
         {animals.map((animal) => (
@@ -222,9 +214,9 @@ function Home() {
           <p className="eyebrow">A little corner of joy</p>
           <h1>Animal<br />games</h1>
           <p className="intro">Meet farm friends, wild animals and a friendly little dragon.</p>
-          <button className="start-button" type="button" onClick={() => setStarted(true)}>
+          <a className="start-button" href="#game-selection">
             Start <span aria-hidden="true">→</span>
-          </button>
+          </a>
         </div>
         <span className="hero-sparkle sparkle-a" aria-hidden="true">✦</span>
         <span className="hero-sparkle sparkle-b" aria-hidden="true">✧</span>
