@@ -197,6 +197,18 @@ function AnimalArt({ kind }: { kind: AnimalKind }) {
 function Home() {
   const [started, setStarted] = useState(false);
 
+  if (started) {
+    return (
+      <main className="home-page game-selection">
+        <section className="game-buttons" aria-label="Game choices">
+          {Array.from({ length: 6 }, (_, index) => (
+            <button key={index} type="button" className="game-choice" aria-label={`Game choice ${index + 1}`} />
+          ))}
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="home-page">
       <section className="hero-stage">
@@ -217,16 +229,6 @@ function Home() {
         <span className="hero-sparkle sparkle-a" aria-hidden="true">✦</span>
         <span className="hero-sparkle sparkle-b" aria-hidden="true">✧</span>
       </section>
-
-      {started && (
-        <section className="animal-gallery" aria-label="Cute animal friends">
-          {animals.map((animal) => (
-            <div className="gallery-picture" key={animal.kind}>
-              <AnimalArt kind={animal.kind} />
-            </div>
-          ))}
-        </section>
-      )}
 
       <footer className="site-footer">Made with a little extra happy <span>♥</span></footer>
     </main>
