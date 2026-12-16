@@ -13,11 +13,11 @@ export const Route = createRootRoute({
         content: 'width=device-width, initial-scale=1',
       },
       {
-        title: 'Happy',
+        title: 'Animal games',
       },
       {
         name: 'description',
-        content: 'An interactive SpongeBob playground built with TanStack Start.',
+        content: 'Cute animals and games for everyone.',
       },
     ],
     links: [
