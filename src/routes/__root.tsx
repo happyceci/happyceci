@@ -13,11 +13,11 @@ export const Route = createRootRoute({
         content: 'width=device-width, initial-scale=1',
       },
       {
-        title: 'Animal games',
+        title: 'Games',
       },
       {
         name: 'description',
-        content: 'Cute animals and games for everyone.',
+        content: 'Games for everyone.',
       },
     ],
     links: [
