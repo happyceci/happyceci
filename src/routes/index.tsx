@@ -16,8 +16,8 @@ function Home() {
           <div className="garden-stone-panel">
             <img className="garden-stone" src="/garden-stone.webp" alt="A gray gravestone" />
             <div className="gravestone-buttons" aria-label="Gravestone choices">
-              {[1, 2, 3, 4].map((number) => (
-                <button key={number} className="gravestone-choice" type="button" aria-label={`Gravestone button ${number}`} />
+              {["ADVENTURE", "SURVIVAL", "PUZZLE", "MINI GAMES"].map((name) => (
+                <button key={name} className="gravestone-choice" type="button">{name}</button>
               ))}
             </div>
           </div>
