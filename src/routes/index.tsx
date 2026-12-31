@@ -12,7 +12,10 @@ function Home() {
         <a className="back-button" href="#game-selection" aria-label="Go back to game choices">
           <span aria-hidden="true">←</span> Go back
         </a>
-        <img className="garden-picture" src="/garden-plant-and-stone.webp" alt="A green pea-shooting plant beside a gray gravestone" />
+        <div className="garden-picture" aria-label="Garden scene">
+          <img className="garden-plant" src="/garden-plant-v2.webp" alt="A green pea-shooting plant with four base leaves" />
+          <img className="garden-stone" src="/garden-stone.webp" alt="A gray gravestone" />
+        </div>
       </section>
       <section id="game-selection" className="game-selection" aria-label="Game selection">
         <a className="back-button" href="#home" aria-label="Go back to Games">

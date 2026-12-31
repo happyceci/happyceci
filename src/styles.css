@@ -114,11 +114,24 @@ html, body {
 .garden-stage:target { display: flex; }
 .garden-stage:target ~ .hero-stage { display: none; }
 .garden-picture {
-  display: block;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+  justify-items: center;
+  gap: clamp(12px, 4vw, 48px);
   width: min(780px, 100%);
-  max-height: 70vh;
+}
+.garden-picture img {
+  display: block;
+  width: 100%;
   height: auto;
+  max-height: min(55vh, 430px);
   object-fit: contain;
+  object-position: center bottom;
+}
+.garden-picture .garden-stone {
+  width: 85%;
+  max-height: min(42vh, 340px);
 }
 
 .back-button {
