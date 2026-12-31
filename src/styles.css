@@ -107,7 +107,7 @@ html, body {
   position: fixed;
   inset: 0;
   overflow: hidden;
-  background: #8ecb6b url("/garden-neighborhood.webp") center center / cover no-repeat;
+  background: #304b3f url("/garden-graveyard.webp") center center / cover no-repeat;
 }
 .garden-stage > .back-button {
   position: fixed;
@@ -126,9 +126,9 @@ html, body {
 }
 .garden-picture .garden-stone {
   display: block;
-  width: min(66vw, 450px);
+  width: min(78vw, 565px);
   height: auto;
-  max-height: min(62vh, 520px);
+  max-height: min(74vh, 650px);
   object-fit: contain;
   object-position: center bottom;
   filter: drop-shadow(8px 12px 7px rgb(28 54 23 / 35%));
