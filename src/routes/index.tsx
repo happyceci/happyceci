@@ -13,14 +13,14 @@ function Home() {
           <span aria-hidden="true">←</span> Go back
         </a>
         <div className="game-buttons" aria-label="Game choices">
-          {Array.from({ length: 4 }, (_, index) => (
+          {["Plants vs Zombies", "Animal Games", "Draw a Pet", "Dressers"].map((name) => (
             <button
-              key={index}
+              key={name}
               type="button"
               className="game-choice"
-              aria-label={index === 0 ? "Plants vs Zombies" : `Game choice ${index + 1}`}
+              aria-label={name}
             >
-              {index === 0 ? "Plants vs Zombies" : null}
+              {name}
             </button>
           ))}
         </div>
