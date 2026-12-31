@@ -126,9 +126,10 @@ html, body {
 }
 .garden-picture .garden-stone {
   display: block;
-  width: min(96vw, 1000px);
+  width: min(90vw, 1000px);
   height: auto;
   max-height: 96vh;
+  transform: translateX(min(5vw, 100px));
   object-fit: contain;
   object-position: center bottom;
   filter: drop-shadow(8px 12px 7px rgb(28 54 23 / 35%));
