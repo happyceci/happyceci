@@ -13,7 +13,7 @@ function Home() {
           <span aria-hidden="true">←</span> Go back
         </a>
         <div className="garden-picture" aria-label="Garden scene">
-          <img className="garden-plant" src="/garden-plant-v2.webp" alt="A green pea-shooting plant with four base leaves" />
+          <img className="garden-plant" src="/garden-plant-v3.webp" alt="A green pea-shooting plant with four base leaves" />
           <img className="garden-stone" src="/garden-stone.webp" alt="A gray gravestone" />
         </div>
       </section>
