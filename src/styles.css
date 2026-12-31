@@ -104,12 +104,10 @@ html, body {
 
 .garden-stage {
   display: none;
-  min-height: calc(100vh - 40px);
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 28px;
-  padding: 96px 0 20px;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #8ecb6b url("/garden-neighborhood.webp") center center / cover no-repeat;
 }
 .garden-stage > .back-button {
   position: fixed;
@@ -117,27 +115,23 @@ html, body {
   left: max(16px, env(safe-area-inset-left));
   z-index: 2;
 }
-.garden-stage:target { display: flex; }
+.garden-stage:target { display: block; }
 .garden-stage:target ~ .hero-stage { display: none; }
 .garden-picture {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: end;
-  justify-items: center;
-  gap: clamp(12px, 4vw, 48px);
-  width: min(780px, 100%);
-}
-.garden-picture img {
-  display: block;
+  place-items: end center;
   width: 100%;
-  height: auto;
-  max-height: min(55vh, 430px);
-  object-fit: contain;
-  object-position: center bottom;
+  height: 100%;
+  padding: 80px 16px clamp(20px, 10vh, 100px);
 }
 .garden-picture .garden-stone {
-  width: 85%;
-  max-height: min(42vh, 340px);
+  display: block;
+  width: min(66vw, 450px);
+  height: auto;
+  max-height: min(62vh, 520px);
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(8px 12px 7px rgb(28 54 23 / 35%));
 }
 
 .back-button {
@@ -191,7 +185,7 @@ html, body {
   .hero-stage { min-height: calc(100vh - 32px); gap: 14px; }
   .hero-copy { padding: 24px 0; }
   .hero-copy h1 { font-size: clamp(3.6rem, 12vw, 5rem); margin-bottom: 22px; }
-  .game-selection, .garden-stage { min-height: calc(100vh - 32px); }
+  .game-selection { min-height: calc(100vh - 32px); }
   .game-choice { border-radius: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {

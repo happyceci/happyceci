@@ -8,12 +8,11 @@ export const Route = createFileRoute("/")({
 function Home() {
   return (
     <main className="home-page">
-      <section id="garden" className="garden-stage" aria-label="Pea plant and gravestone">
+      <section id="garden" className="garden-stage" aria-label="Neighborhood with a gravestone">
         <a className="back-button" href="#game-selection" aria-label="Go back to game choices">
           <span aria-hidden="true">←</span> Go back
         </a>
-        <div className="garden-picture" aria-label="Garden scene">
-          <img className="garden-plant" src="/garden-plant-v4.webp" alt="A green pea-shooting plant with four base leaves" />
+        <div className="garden-picture" aria-label="Neighborhood scene">
           <img className="garden-stone" src="/garden-stone.webp" alt="A gray gravestone" />
         </div>
       </section>
