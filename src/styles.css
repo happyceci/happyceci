@@ -141,11 +141,11 @@ html, body {
 
 .gravestone-buttons {
   position: absolute;
-  inset: 38% 21% 33%;
+  inset: 28% 21% 23%;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  gap: 9% 6%;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: 2.6%;
 }
 .gravestone-choice {
   appearance: none;
@@ -153,7 +153,7 @@ html, body {
   min-height: 0;
   padding: 3px;
   font: inherit;
-  font-size: clamp(0.65rem, min(2.8vw, 2.8vh), 1.55rem);
+  font-size: clamp(0.8rem, min(3.2vw, 3.2vh), 1.8rem);
   font-weight: 800;
   line-height: 1.1;
   color: #232322;
