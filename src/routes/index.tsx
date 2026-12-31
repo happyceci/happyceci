@@ -13,7 +13,14 @@ function Home() {
           <span aria-hidden="true">←</span> Go back
         </a>
         <div className="garden-picture" aria-label="Graveyard scene">
-          <img className="garden-stone" src="/garden-stone.webp" alt="A gray gravestone" />
+          <div className="garden-stone-panel">
+            <img className="garden-stone" src="/garden-stone.webp" alt="A gray gravestone" />
+            <div className="gravestone-buttons" aria-label="Gravestone choices">
+              {[1, 2, 3, 4].map((number) => (
+                <button key={number} className="gravestone-choice" type="button" aria-label={`Gravestone button ${number}`} />
+              ))}
+            </div>
+          </div>
         </div>
       </section>
       <section id="game-selection" className="game-selection" aria-label="Game selection">
