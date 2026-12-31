@@ -8,12 +8,19 @@ export const Route = createFileRoute("/")({
 function Home() {
   return (
     <main className="home-page">
+      <section id="garden" className="garden-stage" aria-label="Pea plant and gravestone">
+        <a className="back-button" href="#game-selection" aria-label="Go back to game choices">
+          <span aria-hidden="true">←</span> Go back
+        </a>
+        <img className="garden-picture" src="/garden-plant-and-stone.webp" alt="A green pea-shooting plant beside a gray gravestone" />
+      </section>
       <section id="game-selection" className="game-selection" aria-label="Game selection">
         <a className="back-button" href="#home" aria-label="Go back to Games">
           <span aria-hidden="true">←</span> Go back
         </a>
         <div className="game-buttons" aria-label="Game choices">
-          {["Plants vs Zombies", "Animal Games", "Draw a Pet", "Dressers"].map((name) => (
+          <a className="game-choice" href="#garden">Plants vs Zombies</a>
+          {["Animal Games", "Draw a Pet", "Dressers"].map((name) => (
             <button
               key={name}
               type="button"
