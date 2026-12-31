@@ -19,6 +19,11 @@ html, body {
   background: #fff;
 }
 
+body {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #ff838c 0%, #ffc079 16%, #ffed8f 33%, #a8e7a3 49%, #8fdcf5 65%, #b5b4f7 81%, #eeb4f1 100%);
+}
+
 .home-page {
   width: min(1060px, 100%);
   min-height: 100vh;
