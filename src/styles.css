@@ -122,13 +122,13 @@ html, body {
   place-items: end center;
   width: 100%;
   height: 100%;
-  padding: 80px 16px clamp(20px, 10vh, 100px);
+  padding: 12px 10px 10px;
 }
 .garden-picture .garden-stone {
   display: block;
-  width: min(78vw, 565px);
+  width: min(96vw, 1000px);
   height: auto;
-  max-height: min(74vh, 650px);
+  max-height: 96vh;
   object-fit: contain;
   object-position: center bottom;
   filter: drop-shadow(8px 12px 7px rgb(28 54 23 / 35%));
