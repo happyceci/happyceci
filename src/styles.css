@@ -128,6 +128,12 @@ html, body {
 
 .game-choice {
   appearance: none;
+  color: #292521;
+  font: inherit;
+  font-size: clamp(1rem, 2.7vw, 1.6rem);
+  font-weight: 750;
+  padding: 12px;
+  text-align: center;
   width: 100%;
   aspect-ratio: 1.4;
   border: 2px solid #ded9d4;

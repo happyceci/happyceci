@@ -14,7 +14,14 @@ function Home() {
         </a>
         <div className="game-buttons" aria-label="Game choices">
           {Array.from({ length: 4 }, (_, index) => (
-            <button key={index} type="button" className="game-choice" aria-label={`Game choice ${index + 1}`} />
+            <button
+              key={index}
+              type="button"
+              className="game-choice"
+              aria-label={index === 0 ? "Plants vs Zombies" : `Game choice ${index + 1}`}
+            >
+              {index === 0 ? "Plants vs Zombies" : null}
+            </button>
           ))}
         </div>
       </section>
