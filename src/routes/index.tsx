@@ -62,7 +62,6 @@ function Home() {
         </div>
       </section>
       <section id="home" className="hero-stage">
-        <a className="wordmark" href="/" aria-label="Happy home">Happy<span>✳</span></a>
         <div className="hero-copy">
           <h1>Games</h1>
           <a className="start-button" href="#game-selection">

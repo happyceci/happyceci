@@ -35,23 +35,6 @@ html, body {
   min-height: calc(100vh - 40px);
 }
 
-.wordmark {
-  position: absolute;
-  top: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: #292521;
-  font-size: 1.15rem;
-  font-weight: 800;
-  letter-spacing: -.06em;
-  text-decoration: none;
-}
-
-.wordmark span { color: #f0a36f; font-size: 1.3rem; }
-
 .hero-copy {
   align-self: center;
   text-align: center;
