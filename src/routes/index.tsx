@@ -23,13 +23,22 @@ function Home() {
           </div>
         </div>
       </section>
+      <section id="dressers" className="dressers-stage" aria-label="Dressers">
+        <a className="back-button" href="#game-selection" aria-label="Go back to game choices">
+          <span aria-hidden="true">←</span> Go back
+        </a>
+        <div className="dressers-buttons" aria-label="Dressers choices">
+          <button className="dressers-choice" type="button">Help</button>
+          <button className="dressers-choice" type="button">Make your own character</button>
+        </div>
+      </section>
       <section id="game-selection" className="game-selection" aria-label="Game selection">
         <a className="back-button" href="#home" aria-label="Go back to Games">
           <span aria-hidden="true">←</span> Go back
         </a>
         <div className="game-buttons" aria-label="Game choices">
           <a className="game-choice" href="#garden">Plants vs Zombies</a>
-          {["Animal Games", "Draw a Pet", "Dressers"].map((name) => (
+          {["Animal Games", "Draw a Pet"].map((name) => (
             <button
               key={name}
               type="button"
@@ -39,6 +48,7 @@ function Home() {
               {name}
             </button>
           ))}
+          <a className="game-choice" href="#dressers">Dressers</a>
         </div>
       </section>
       <section id="home" className="hero-stage">
