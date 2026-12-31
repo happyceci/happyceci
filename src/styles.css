@@ -298,3 +298,65 @@ html, body {
 .pet-choice:hover { background: #f5edff; }
 .pet-choice:active { transform: translateY(4px); box-shadow: 0 2px 0 #6b559c; }
 .pet-choice:focus-visible { outline: 3px solid #503b7e; outline-offset: 4px; }
+
+.animals-stage {
+  display: none;
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  padding: 76px 20px 26px;
+  background: #f1fae6;
+}
+.animals-stage:target { display: flex; }
+.animals-stage:target ~ .hero-stage { display: none; }
+.animals-stage > .back-button {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+  z-index: 2;
+}
+.animals-menu {
+  width: min(860px, 100%);
+  margin: auto;
+  display: grid;
+  justify-items: center;
+  gap: clamp(16px, 3vh, 28px);
+}
+.animals-picture {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 66vh;
+  height: auto;
+  object-fit: contain;
+  border-radius: clamp(16px, 3vw, 32px);
+  box-shadow: 0 10px 26px rgb(63 103 38 / 15%);
+}
+.animals-buttons {
+  width: min(100%, 460px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.animals-choice {
+  appearance: none;
+  min-height: 72px;
+  padding: 14px 18px;
+  border: 3px solid #427c37;
+  border-radius: 20px;
+  background: #fff;
+  color: #315c26;
+  cursor: pointer;
+  font: inherit;
+  font-size: clamp(1.2rem, 4vw, 1.65rem);
+  font-weight: 800;
+  box-shadow: 0 5px 0 #427c37, 0 10px 20px rgb(43 90 38 / 12%);
+}
+.animals-choice:hover { background: #e8f4d9; }
+.animals-start { background: #5d9b47; color: #fff; }
+.animals-start:hover { background: #4d853b; }
+.animals-choice:active { transform: translateY(3px); box-shadow: 0 2px 0 #427c37; }
+.animals-choice:focus-visible { outline: 3px solid #315c26; outline-offset: 4px; }
+@media (max-height: 480px) {
+  .animals-picture { max-height: 48vh; }
+}

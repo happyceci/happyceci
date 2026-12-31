@@ -41,22 +41,25 @@ function Home() {
           <button className="pet-choice" type="button">Create now</button>
         </div>
       </section>
+      <section id="animal-games" className="animals-stage" aria-label="Animal Games">
+        <a className="back-button" href="#game-selection" aria-label="Go back to game choices">
+          <span aria-hidden="true">←</span> Go back
+        </a>
+        <div className="animals-menu">
+          <img className="animals-picture" src="/animal-games-meadow.webp" alt="A cheerful group of wild animals, farm animals and pets in a sunny meadow" />
+          <div className="animals-buttons" aria-label="Animal Games choices">
+            <button className="animals-choice" type="button">Help</button>
+            <button className="animals-choice animals-start" type="button">Start</button>
+          </div>
+        </div>
+      </section>
       <section id="game-selection" className="game-selection" aria-label="Game selection">
         <a className="back-button" href="#home" aria-label="Go back to Games">
           <span aria-hidden="true">←</span> Go back
         </a>
         <div className="game-buttons" aria-label="Game choices">
           <a className="game-choice" href="#garden">Plants vs Zombies</a>
-          {["Animal Games"].map((name) => (
-            <button
-              key={name}
-              type="button"
-              className="game-choice"
-              aria-label={name}
-            >
-              {name}
-            </button>
-          ))}
+          <a className="game-choice" href="#animal-games">Animal Games</a>
           <a className="game-choice" href="#draw-a-pet">Draw a Pet</a>
           <a className="game-choice" href="#dressers">Dressers</a>
         </div>
