@@ -120,18 +120,114 @@ export function PrizeChest({ progress, claim }: { progress: PrizeProgress; claim
 }
 
 const animals = [
-  { name: "Cow", icon: "🐄" }, { name: "Lion", icon: "🦁" },
-  { name: "Duck", icon: "🦆" }, { name: "Rabbit", icon: "🐰" },
-  { name: "Elephant", icon: "🐘" }, { name: "Frog", icon: "🐸" },
-  { name: "Dog", icon: "🐶" }, { name: "Cat", icon: "🐱" },
+  { name: "Cow", icon: "🐄", clue: "Which animal says moo?" },
+  { name: "Lion", icon: "🦁", clue: "Which big cat is famous for its thick mane and loud roar?" },
+  { name: "Duck", icon: "🦆", clue: "Which animal says quack and has a flat bill?" },
+  { name: "Rabbit", icon: "🐰", clue: "Which animal loves to hop and has long ears?" },
+  { name: "Elephant", icon: "🐘", clue: "Which animal has a long trunk?" },
+  { name: "Frog", icon: "🐸", clue: "Which little animal croaks and jumps into ponds?" },
+  { name: "Dog", icon: "🐶", clue: "Which pet barks and wags its tail?" },
+  { name: "Cat", icon: "🐱", clue: "Which pet purrs and says meow?" },
+  { name: "Horse", icon: "🐴", clue: "Which farm animal neighs and can gallop?" },
+  { name: "Pig", icon: "🐷", clue: "Which farm animal oinks and has a round snout?" },
+  { name: "Sheep", icon: "🐑", clue: "Which farm animal says baa and grows soft wool?" },
+  { name: "Goat", icon: "🐐", clue: "Which farm animal often has a little beard and climbs rocky hills?" },
+  { name: "Hen", icon: "🐔", clue: "Which farm bird clucks and lays eggs?" },
+  { name: "Rooster", icon: "🐓", clue: "Which farm bird crows cock-a-doodle-doo?" },
+  { name: "Turkey", icon: "🦃", clue: "Which bird gobbles and spreads a fan-shaped tail?" },
+  { name: "Dolphin", icon: "🐬", clue: "Which ocean mammal has a curved smile and often leaps beside boats?" },
+  { name: "Whale", icon: "🐳", clue: "Which enormous ocean mammal is famous for its underwater songs?" },
+  { name: "Shark", icon: "🦈", clue: "Which ocean fish has a pointed fin and many rows of sharp teeth?" },
+  { name: "Octopus", icon: "🐙", clue: "Which sea animal has eight arms?" },
+  { name: "Crab", icon: "🦀", clue: "Which sea animal has two claws and often walks sideways?" },
+  { name: "Turtle", icon: "🐢", clue: "Which reptile carries a hard shell on its back?" },
+  { name: "Penguin", icon: "🐧", clue: "Which black-and-white bird waddles and swims instead of flying?" },
+  { name: "Polar bear", icon: "🐻‍❄️", clue: "Which large white bear lives in the Arctic?" },
+  { name: "Panda", icon: "🐼", clue: "Which black-and-white bear loves to eat bamboo?" },
+  { name: "Koala", icon: "🐨", clue: "Which animal from Australia spends much of its day in eucalyptus trees?" },
+  { name: "Kangaroo", icon: "🦘", clue: "Which animal hops on two large feet and carries its baby in a pouch?" },
+  { name: "Zebra", icon: "🦓", clue: "Which horse-like animal has black and white stripes?" },
+  { name: "Giraffe", icon: "🦒", clue: "Which animal has the longest neck and eats leaves high in trees?" },
+  { name: "Monkey", icon: "🐒", clue: "Which playful primate often swings through trees using its long tail?" },
+  { name: "Gorilla", icon: "🦍", clue: "Which large ape walks on its knuckles and sometimes beats its chest?" },
+  { name: "Fox", icon: "🦊", clue: "Which clever woodland animal often has reddish fur and a bushy tail?" },
+  { name: "Owl", icon: "🦉", clue: "Which bird hoots at night and has big round eyes?" },
+  { name: "Eagle", icon: "🦅", clue: "Which bird of prey soars high and catches food with powerful talons?" },
+  { name: "Butterfly", icon: "🦋", clue: "Which colorful insect grows from a caterpillar?" },
+  { name: "Bee", icon: "🐝", clue: "Which buzzing insect makes honey?" },
+  { name: "Ladybug", icon: "🐞", clue: "Which tiny beetle usually has a red back with black spots?" },
+  { name: "Snail", icon: "🐌", clue: "Which slow-moving creature carries a spiral shell?" },
+  { name: "Crocodile", icon: "🐊", clue: "Which large reptile has a long snout full of teeth and swims in rivers?" },
+  { name: "Hippo", icon: "🦛", clue: "Which enormous animal spends much of its day in water and has a very wide mouth?" },
+  { name: "Rhino", icon: "🦏", clue: "Which large animal has one or two horns on its nose?" },
+  { name: "Tiger", icon: "🐅", clue: "Which big cat usually has orange fur with black stripes?" },
+  { name: "Leopard", icon: "🐆", clue: "Which big cat has a golden coat with dark rosette-shaped spots?" },
+  { name: "Snake", icon: "🐍", clue: "Which long reptile has no legs and slithers?" },
+  { name: "Bat", icon: "🦇", clue: "Which flying mammal often sleeps upside down?" },
+  { name: "Mouse", icon: "🐭", clue: "Which tiny rodent has little round ears and squeaks?" },
+  { name: "Squirrel", icon: "🐿️", clue: "Which woodland rodent has a bushy tail and collects nuts?" },
+  { name: "Camel", icon: "🐪", clue: "Which desert animal carries a hump on its back?" },
+  { name: "Flamingo", icon: "🦩", clue: "Which tall pink bird often stands on one leg?" },
+  { name: "Peacock", icon: "🦚", clue: "Which male bird displays colorful tail feathers with eye-shaped patterns?" },
+  { name: "Sloth", icon: "🦥", clue: "Which slow-moving forest animal often hangs upside down in trees?" },
+  { name: "Otter", icon: "🦦", clue: "Which playful river or sea mammal often floats on its back?" },
+  { name: "Skunk", icon: "🦨", clue: "Which striped animal protects itself with a very smelly spray?" },
+  { name: "Hedgehog", icon: "🦔", clue: "Which little animal curls up into a ball of prickly spines?" },
+  { name: "Raccoon", icon: "🦝", clue: "Which animal has a black mask around its eyes and a ringed tail?" },
+  { name: "Parrot", icon: "🦜", clue: "Which colorful bird is famous for copying human speech?" },
+  { name: "Seal", icon: "🦭", clue: "Which ocean mammal has flippers and rests on rocks or ice?" },
 ];
-const questions = [
-  { clue: "Which animal says moo?", answer: 0, options: [1, 0, 2] },
-  { clue: "Which animal has a long trunk?", answer: 4, options: [4, 3, 6] },
-  { clue: "Which animal loves to hop and has long ears?", answer: 3, options: [5, 7, 3] },
-  { clue: "Which animal says quack?", answer: 2, options: [2, 6, 0] },
-];
-function GuessAnimal({ onWin }: { onWin: () => void }) {
+type GuessQuestion = { clue: string; answer: number; options: number[] };
+type GuessHistory = { remaining: number[]; last: number[] };
+const guessHistoryKey = "happyceci.animal-guess-history.v1";
+const roundSize = 4;
+const animalIds = animals.map((_, index) => index);
+let sessionHistory: GuessHistory | null = null;
+
+function shuffle<T>(items: readonly T[]): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+function validIds(value: unknown): number[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((id): id is number => Number.isInteger(id) && id >= 0 && id < animals.length))];
+}
+function nextGuessRound(): GuessQuestion[] {
+  let history = sessionHistory;
+  try {
+    const saved = localStorage.getItem(guessHistoryKey);
+    if (saved) {
+      const value = JSON.parse(saved);
+      if (Array.isArray(value.remaining) && Array.isArray(value.last)) {
+        history = { remaining: validIds(value.remaining), last: validIds(value.last) };
+      }
+    }
+  } catch { /* The session still avoids repeating rounds without local storage. */ }
+  if (!history) history = { remaining: shuffle(animalIds), last: [] };
+  let remaining = history.remaining.filter((id) => !history.last.includes(id));
+  const selected = remaining.splice(0, roundSize);
+  if (selected.length < roundSize) {
+    // Exhaust the question deck before reshuffling. Never repeat the immediately prior round.
+    const deck = shuffle(animalIds);
+    const previous = new Set([...history.last, ...selected]);
+    const first = deck.filter((id) => !previous.has(id));
+    const later = deck.filter((id) => history!.last.includes(id) && !selected.includes(id));
+    selected.push(...first.splice(0, roundSize - selected.length));
+    remaining = [...first, ...later];
+  }
+  sessionHistory = { remaining, last: selected };
+  try { localStorage.setItem(guessHistoryKey, JSON.stringify(sessionHistory)); } catch { /* Session fallback. */ }
+  return selected.map((answer) => ({
+    clue: animals[answer].clue,
+    answer,
+    options: shuffle([answer, ...shuffle(animalIds.filter((id) => id !== answer)).slice(0, 2)]),
+  }));
+}
+function GuessAnimal({ questions, onWin }: { questions: GuessQuestion[]; onWin: () => void }) {
   const [step, setStep] = useState(0);
   const [feedback, setFeedback] = useState("");
   const q = questions[step];
@@ -191,6 +287,7 @@ type Game = "guess" | "match" | "won" | null;
 export function AnimalGames({ onWin }: { onWin: () => void }) {
   const [game, setGame] = useState<Game>(null);
   const [cards, setCards] = useState<number[]>([]);
+  const [questions, setQuestions] = useState<GuessQuestion[]>([]);
   const awarded = useRef(false);
   useEffect(() => {
     function onHash() {
@@ -202,6 +299,7 @@ export function AnimalGames({ onWin }: { onWin: () => void }) {
   function start(next: "guess" | "match") {
     awarded.current = false;
     if (next === "match") setCards(shuffleCards());
+    else setQuestions(nextGuessRound());
     setGame(next);
   }
   function won() {
@@ -219,7 +317,7 @@ export function AnimalGames({ onWin }: { onWin: () => void }) {
         <button type="button" className="animal-game-option" onClick={() => start("guess")}><span aria-hidden="true">🐘 🦁</span><strong>Guess the animal</strong></button>
         <button type="button" className="animal-game-option" onClick={() => start("match")}><span aria-hidden="true">🐰 🐰</span><strong>Match the animals</strong></button>
       </div>}
-      {game === "guess" && <GuessAnimal onWin={won} />}
+      {game === "guess" && <GuessAnimal questions={questions} onWin={won} />}
       {game === "match" && <MatchAnimals cards={cards} onWin={won} />}
       {game === "won" && <div className="animal-win" role="status">
         <span aria-hidden="true">🏆</span><h2>You won!</h2><p>A prize is waiting on the game menu.</p>
