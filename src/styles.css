@@ -713,3 +713,41 @@ body {
   .home-page:has(.studio-stage:target) .saved-pet { right: 5px; top: 5px; }
   .home-page:has(.studio-stage:target) .saved-pet img { max-height: 38px; }
 }
+
+
+/* The saved drawing occasionally wanders a little, then rests. */
+.saved-pet {
+  --pet-walk: clamp(48px, 13vw, 168px);
+  transform-origin: center bottom;
+  animation: pet-little-walk 18s ease-in-out infinite;
+}
+.saved-pet:hover,
+.saved-pet:focus-within,
+.saved-pet:has(.saved-pet-actions) {
+  animation-play-state: paused;
+}
+@keyframes pet-little-walk {
+  0%, 24%, 100% { transform: translate(0, 0); }
+  28% { transform: translate(calc(var(--pet-walk) * -.25), -10px) rotate(-4deg); }
+  31% { transform: translate(calc(var(--pet-walk) * -.45), 0) rotate(0); }
+  35% { transform: translate(calc(var(--pet-walk) * -.75), -10px) rotate(-4deg); }
+  39%, 53% { transform: translate(calc(var(--pet-walk) * -1), 0) rotate(0); }
+  57% { transform: translate(calc(var(--pet-walk) * -.7), -10px) rotate(4deg); }
+  61% { transform: translate(calc(var(--pet-walk) * -.5), 0) rotate(0); }
+  65% { transform: translate(calc(var(--pet-walk) * -.23), -10px) rotate(4deg); }
+  69%, 82% { transform: translate(0, 0); }
+  85% { transform: translate(0, -9px) rotate(-3deg); }
+  89% { transform: translate(0, 0); }
+}
+.home-page:has(.studio-stage:target) .saved-pet {
+  animation-name: pet-studio-wiggle;
+}
+@keyframes pet-studio-wiggle {
+  0%, 35%, 47%, 82%, 100% { transform: translate(0, 0); }
+  39% { transform: translate(-3px, 3px) rotate(-4deg); }
+  43% { transform: translate(0, 6px) rotate(4deg); }
+  87% { transform: translate(-3px, 4px) rotate(-3deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .saved-pet { animation: none !important; }
+}
