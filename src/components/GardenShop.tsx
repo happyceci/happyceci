@@ -138,7 +138,7 @@ export function GardenScene({ economy, use, water }: { economy: Economy; use: Us
       <div className="garden-bag">
         <div className="garden-bag-header"><h2>My garden bag</h2><span>💧 {shopItem(economy.activeCan)?.name ?? "Basic watering can"}</span></div>
         <p>{current ? "Selected plant: " + shopItem(current.kind)?.name + " #" + current.id : "Select a plant to use your tools."}</p>
-        {bag.length === 0 ? <p>Once your first flower glows, buy plants, pots and tools in the shop!</p> :
+        {bag.length === 0 ? <p>{hasBloom(economy) ? "Your bag is empty. Visit the shop for more plants, pots and tools!" : "Once your first flower glows, buy plants, pots and tools in the shop!"}</p> :
           <div className="bag-items">{bag.map(item => {
             const active = activeItem(economy, item);
             const needsPlant = ["pot", "tool", "supply"].includes(item.kind);

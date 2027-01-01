@@ -247,17 +247,50 @@ function Home() {
           </div>
         </div>
       </section>
-      <section id="animal-help" className="animal-play-stage" aria-label="Animal Games help">
+      <section id="animal-help" className="animal-play-stage animal-guide-stage" aria-label="Animal Games help">
         <a className="back-button animal-back" href="#animal-games">← Go back</a>
-        <div className="animal-play-panel">
-          <h1>How to play</h1>
-          <div className="animal-help-text">
-            <p>Guess the animal: choose the animal that matches the clue.</p>
-            <p>Match the animals: turn over two cards at a time to find all the matching pairs. Every win adds another pair, up to twelve.</p>
-            <p>When a golden gift is next, every wrong match lowers your golden gift luck by 20%. A golden gift has three prize stars, but a red gift has one. You still earn a prize when you win!</p>
-            <p>Every time you win, go to the game menu and tap <strong>Get prize</strong>. Open your gift to collect it!</p>
-            <p>Your first prize is a rainbow pencil you can use in Draw a Pet.</p>
-            <p>Exchange your prize stars for coins at the game menu. Visit the shop to buy pets, a garden, and gardening tools!</p>
+        <div className="animal-play-panel animal-guide">
+          <h1>How to play Animal Games</h1>
+          <p className="guide-intro">Tap <strong>Start</strong> and choose a game. Win either game to earn a prize!</p>
+          <div className="guide-games">
+            <article className="guide-game">
+              <h2><span aria-hidden="true">🐘</span> Guess the animal</h2>
+              <div className="guide-example">
+                <strong>Which animal says moo?</strong>
+                <div className="guide-animals" aria-hidden="true"><span>🐶</span><span className="guide-correct">🐄✓</span><span>🐱</span></div>
+              </div>
+              <ol>
+                <li>Read the clue.</li>
+                <li>Tap the animal that matches it.</li>
+                <li>If you get it wrong, try again!</li>
+                <li>Answer all four questions to win.</li>
+              </ol>
+              <p>The questions change each time you play.</p>
+            </article>
+            <article className="guide-game guide-match">
+              <h2><span aria-hidden="true">🐰</span> Match the animals</h2>
+              <div className="guide-example">
+                <strong>Find two of the same animal!</strong>
+                <div className="guide-animals" aria-hidden="true"><span className="guide-correct">🐰</span><span className="guide-hidden">?</span><span className="guide-hidden">?</span><span className="guide-correct">🐰</span></div>
+              </div>
+              <ol>
+                <li>Tap two cards to turn them over.</li>
+                <li>If they match, they stay open.</li>
+                <li>If they are different, remember where they were.</li>
+                <li>Find all the pairs to win.</li>
+              </ol>
+              <p>Each win adds another pair, up to 12 pairs.</p>
+            </article>
+          </div>
+          <div className="guide-rewards">
+            <h2>Collect your prizes</h2>
+            <div className="guide-gifts">
+              <div className="guide-red-gift"><span aria-hidden="true">🎁</span><strong>Red gift</strong><span>1 ⭐</span></div>
+              <div className="guide-gold-gift"><span aria-hidden="true">✨🎁</span><strong>Golden gift</strong><span>3 ⭐</span></div>
+            </div>
+            <p>When a golden gift is next, wrong matches lower your chance of getting it: 100%, 80%, 60% and so on. You will still win a red gift if you don't get the golden one.</p>
+            <p>After winning, return to the game menu and tap <strong>Get prize</strong>. Your prizes can include drawing tools, molds and stars.</p>
+            <p><strong>1 ⭐ = 100 🪙</strong> Tap Exchange stars on the game menu to turn stars into coins. Use coins in Duck's Shop to buy pets, a garden and gardening tools.</p>
           </div>
           <a className="prize-action" href="#animal-play">Start</a>
         </div>

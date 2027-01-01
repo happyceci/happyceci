@@ -1273,3 +1273,81 @@ body {
   .garden-pet-walker { animation: none; left: 30%; }
   .garden-pet-steps { animation: none; }
 }
+
+
+/* A simple illustrated guide for the two animal games. */
+.animal-guide { width: min(900px, 100%); }
+.animal-guide .guide-intro { margin: -8px 0 22px; font-weight: 650; color: #466c38; line-height: 1.5; }
+.guide-games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; text-align: left; }
+.guide-game { border: 2px solid #acd291; border-radius: 20px; background: #f1f9e7; padding: clamp(12px, 2.3vw, 20px); }
+.guide-game.guide-match { background: #edf7fd; border-color: #afd5ef; }
+.guide-game h2 { font-size: clamp(1.1rem, 3vw, 1.45rem); margin: 0 0 12px; color: #315c26; }
+.guide-example { text-align: center; background: #fffdf6; border-radius: 13px; padding: 12px 8px; border: 1px solid #d9e4cb; }
+.guide-example > strong { font-size: .9rem; }
+.guide-animals { display: flex; justify-content: center; gap: 7px; margin-top: 10px; }
+.guide-animals > span { display: grid; place-items: center; border: 2px solid #b8d7ac; background: #eef7e4; border-radius: 10px; min-width: 42px; height: 44px; font-size: 1.55rem; padding: 2px 4px; }
+.guide-animals > .guide-correct { border-color: #6dab58; background: #d7f2bc; color: #327436; }
+.guide-animals > .guide-hidden { background: #79b76a; border-color: #609c53; color: #fff; font-weight: 900; }
+.guide-game ol { margin: 16px 0 12px; padding-left: 1.25em; line-height: 1.55; font-weight: 650; }
+.guide-game li { margin-bottom: 5px; }
+.guide-game p { font-size: .9rem; color: #496541; margin: 0; font-weight: 650; }
+.guide-rewards { margin: 20px 0; border: 2px solid #e6c974; background: #fff8db; border-radius: 19px; padding: 15px 20px; text-align: left; color: #5d4b2e; }
+.guide-rewards h2 { margin: 0 0 12px; font-size: 1.4rem; color: #735719; }
+.guide-gifts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; text-align: center; }
+.guide-gifts > div { display: grid; border-radius: 12px; gap: 4px; align-items: center; padding: 12px; }
+.guide-red-gift { border: 2px solid #f0a1a8; background: #ffe6e6; color: #982f42; }
+.guide-gold-gift { border: 2px solid #eac35a; background: #fff0a5; color: #775000; }
+.guide-gifts > div > span:first-child { font-size: 1.9rem; }
+.guide-rewards p { line-height: 1.5; margin: 11px 0 0; font-size: .94rem; font-weight: 600; }
+@media (max-width: 640px) {
+  .guide-games { grid-template-columns: 1fr; gap: 12px; }
+  .guide-rewards { padding: 13px; }
+  .guide-game ol { font-size: .92rem; }
+}
+
+/* Flowers live on the grass, not inside white cards. */
+.garden-plant, .garden-plant.selected {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 6px 0 11px;
+  border-radius: 0;
+}
+.garden-plant .plant-select {
+  position: relative;
+  padding: 0 0 10px;
+}
+.garden-plant .plant-select > strong,
+.garden-plant .growth-dots {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.garden-plant .plant-display {
+  width: min(140px,100%);
+  height: 140px;
+  padding-bottom: 8px;
+}
+.garden-plant .plant-display::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  bottom: 5px;
+  width: 82px;
+  height: 12px;
+  border-radius: 50%;
+  background: #65954640;
+}
+.garden-plant.selected .plant-display::after {
+  background: #658f4260;
+  box-shadow: 0 0 0 2px #edfbc4aa;
+}
+.garden-plant .plant-growth-0, .garden-plant .plant-growth-1 { font-size: 3.25rem; }
+.garden-plant .plant-growth-2 { font-size: 3.75rem; }
+.garden-plant .plant-growth-3 { font-size: 4.6rem; }
+.garden-plant .garden-pot { width: 70px; height: 42px; }
+.garden-plant .water-button { justify-self: center; min-width: 92px; }
+.garden-plant .water-button:disabled { background: transparent; color: #49682d; }
