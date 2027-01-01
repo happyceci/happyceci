@@ -229,7 +229,7 @@ export function chooseCompanion(e: Economy, id: string): Change {
   return success({ ...e, companionPet: id, activePet: id }, pet.name + " will follow you around the games!");
 }
 export function clearCompanion(e: Economy): Change {
-  return success({ ...e, companionPet: null }, "Your garden animal is back in the garden.");
+  return success({ ...e, companionPet: null, activePet: null }, "Your animal has stopped following you and is back in the garden.");
 }
 
 export function isHungry(pet: { lastFed: number }, now: number = Date.now()) {
