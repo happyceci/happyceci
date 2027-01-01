@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { PetStudio } from "../components/PetStudio";
+import { AnimalGames, PrizeChest, usePrizeProgress } from "../components/AnimalGames";
 import { upgradePetImage } from "../components/petImage";
 
 const petStorageKey = "happyceci.saved-pet.v2";
@@ -20,6 +21,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
+  const prizes = usePrizeProgress();
   const [savedPet, setSavedPet] = useState<string | null>(null);
   const [petMenuOpen, setPetMenuOpen] = useState(false);
   const [feedFlash, setFeedFlash] = useState(0);
@@ -226,7 +228,7 @@ function Home() {
           <a className="pet-help-create" href="#pet-studio" onClick={stopPetHelp}>Create now</a>
         </div>
       </section>
-      <PetStudio onSave={savePet} hasSavedPet={savedPet !== null} />
+      <PetStudio onSave={savePet} hasSavedPet={savedPet !== null} rainbowUnlocked={prizes.progress.claimed >= 1} goldUnlocked={prizes.progress.claimed >= 2} />
       <section id="animal-games" className="animals-stage" aria-label="Animal Games">
         <a className="back-button" href="#game-selection" aria-label="Go back to game choices">
           <span aria-hidden="true">←</span> Go back
@@ -234,15 +236,30 @@ function Home() {
         <div className="animals-menu">
           <img className="animals-picture" src="/animal-games-meadow.webp" alt="A cheerful group of wild animals, farm animals and pets in a sunny meadow" />
           <div className="animals-buttons" aria-label="Animal Games choices">
-            <button className="animals-choice" type="button">Help</button>
-            <button className="animals-choice animals-start" type="button">Start</button>
+            <a className="animals-choice" href="#animal-help">Help</a>
+            <a className="animals-choice animals-start" href="#animal-play">Start</a>
           </div>
         </div>
       </section>
+      <section id="animal-help" className="animal-play-stage" aria-label="Animal Games help">
+        <a className="back-button animal-back" href="#animal-games">← Go back</a>
+        <div className="animal-play-panel">
+          <h1>How to play</h1>
+          <div className="animal-help-text">
+            <p>Guess the animal: choose the animal that matches the clue.</p>
+            <p>Match the animals: turn over two cards at a time to find all four matching pairs.</p>
+            <p>Every time you win, go to the game menu and tap <strong>Get prize</strong>. Open your gift to collect it!</p>
+            <p>Your first prize is a rainbow pencil you can use in Draw a Pet.</p>
+          </div>
+          <a className="prize-action" href="#animal-play">Start</a>
+        </div>
+      </section>
+      <AnimalGames onWin={prizes.win} />
       <section id="game-selection" className="game-selection" aria-label="Game selection">
         <a className="back-button" href="#home" aria-label="Go back to Games">
           <span aria-hidden="true">←</span> Go back
         </a>
+        <PrizeChest progress={prizes.progress} claim={prizes.claim} />
         <div className="game-buttons" aria-label="Game choices">
           <a className="game-choice" href="#garden">Plants vs Zombies</a>
           <a className="game-choice" href="#animal-games">Animal Games</a>

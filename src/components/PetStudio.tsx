@@ -2,10 +2,10 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as R
 
 import { removeOutsidePaper } from "./petImage";
 
-type Tool = "pencil" | "marker" | "eraser";
+type Tool = "pencil" | "marker" | "eraser" | "rainbow" | "gold";
 type Brush = { tool: Tool; color: string };
 type Point = { x: number; y: number };
-type Gesture = { pointerId: number; brush: Brush; started: boolean; last: Point | null };
+type Gesture = { pointerId: number; brush: Brush; started: boolean; last: Point | null; distance: number };
 type Ghost = { x: number; y: number; brush: Brush };
 const colors = [
   ["Black", "#26232c"], ["Red", "#e63d43"], ["Orange", "#f58a26"],
@@ -21,12 +21,13 @@ function ToolShape({ brush }: { brush: Brush }) {
   return <span aria-hidden="true" className={`drawing-tool-shape tool-${brush.tool}`} style={{ "--ink": brush.color } as CSSProperties} />;
 }
 
-export function PetStudio({ onSave, hasSavedPet }: { onSave: (pet: string) => boolean; hasSavedPet: boolean }) {
+export function PetStudio({ onSave, hasSavedPet, rainbowUnlocked, goldUnlocked }: { onSave: (pet: string) => boolean; hasSavedPet: boolean; rainbowUnlocked: boolean; goldUnlocked: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const initialBrush: Brush = { tool: "pencil", color: colors[0][1] };
   const [brush, setBrush] = useState<Brush>(initialBrush);
   const brushRef = useRef<Brush>(initialBrush);
   const gesture = useRef<Gesture | null>(null);
+  const rainbowDistance = useRef(0);
   const history = useRef<ImageData[]>([]);
   const [undoCount, setUndoCount] = useState(0);
   const [ghost, setGhost] = useState<Ghost | null>(null);
@@ -35,6 +36,14 @@ export function PetStudio({ onSave, hasSavedPet }: { onSave: (pet: string) => bo
   useEffect(() => {
     if (!hasSavedPet) setStatus((message) => message.startsWith("Your pet") ? "" : message);
   }, [hasSavedPet]);
+
+  useEffect(() => {
+    if ((!rainbowUnlocked && brushRef.current.tool === "rainbow") || (!goldUnlocked && brushRef.current.tool === "gold")) {
+      const next: Brush = { tool: "pencil", color: colors[0][1] };
+      brushRef.current = next;
+      setBrush(next);
+    }
+  }, [rainbowUnlocked, goldUnlocked]);
 
   function selectBrush(next: Brush) {
     brushRef.current = next;
@@ -53,12 +62,23 @@ export function PetStudio({ onSave, hasSavedPet }: { onSave: (pet: string) => bo
     setUndoCount(history.current.length);
   }
 
-  function paint(ctx: CanvasRenderingContext2D, b: Brush, from: Point | null, to: Point) {
-    const size = b.tool === "eraser" ? 42 : b.tool === "marker" ? 18 : 5;
+  function paint(ctx: CanvasRenderingContext2D, b: Brush, from: Point | null, to: Point, distance: number) {
+    const size = b.tool === "eraser" ? 42 : b.tool === "marker" ? 18 : b.tool === "rainbow" || b.tool === "gold" ? 8 : 5;
     ctx.save();
     ctx.globalCompositeOperation = b.tool === "eraser" ? "destination-out" : "source-over";
-    ctx.strokeStyle = b.color;
-    ctx.fillStyle = b.color;
+    const length = from ? Math.hypot(to.x - from.x, to.y - from.y) : 12;
+    let ink: string | CanvasGradient = b.color;
+    if (b.tool === "rainbow") {
+      const hue = (d: number) => `hsl(${(d * 1.6) % 360} 90% 47%)`;
+      if (from && length > 0.01) {
+        const gradient = ctx.createLinearGradient(from.x, from.y, to.x, to.y);
+        const stops = Math.max(1, Math.ceil(length / 15));
+        for (let i = 0; i <= stops; i++) gradient.addColorStop(i / stops, hue(distance + length * i / stops));
+        ink = gradient;
+      } else ink = hue(distance);
+    }
+    ctx.strokeStyle = ink;
+    ctx.fillStyle = ink;
     ctx.lineWidth = size;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -72,6 +92,7 @@ export function PetStudio({ onSave, hasSavedPet }: { onSave: (pet: string) => bo
       ctx.fill();
     }
     ctx.restore();
+    return distance + length;
   }
 
   function extend(x: number, y: number, g: Gesture) {
@@ -87,7 +108,8 @@ export function PetStudio({ onSave, hasSavedPet }: { onSave: (pet: string) => bo
       g.started = true;
       setStatus("");
     }
-    paint(ctx, g.brush, g.last, point);
+    g.distance = paint(ctx, g.brush, g.last, point, g.distance);
+    if (g.brush.tool === "rainbow") rainbowDistance.current = g.distance;
     g.last = point;
   }
 
@@ -95,7 +117,7 @@ export function PetStudio({ onSave, hasSavedPet }: { onSave: (pet: string) => bo
     if (gesture.current || event.button !== 0) return;
     event.preventDefault();
     const selected = brushRef.current;
-    const g: Gesture = { pointerId: event.pointerId, brush: selected, started: false, last: null };
+    const g: Gesture = { pointerId: event.pointerId, brush: selected, started: false, last: null, distance: rainbowDistance.current };
     gesture.current = g;
     event.currentTarget.setPointerCapture(event.pointerId);
     setGhost({ x: event.clientX, y: event.clientY, brush: selected });
@@ -105,7 +127,7 @@ export function PetStudio({ onSave, hasSavedPet }: { onSave: (pet: string) => bo
   function onToolDown(event: ReactPointerEvent<HTMLButtonElement>, next: Brush) {
     if (gesture.current || event.button !== 0) return;
     selectBrush(next);
-    gesture.current = { pointerId: event.pointerId, brush: next, started: false, last: null };
+    gesture.current = { pointerId: event.pointerId, brush: next, started: false, last: null, distance: rainbowDistance.current };
     event.currentTarget.setPointerCapture(event.pointerId);
     setGhost({ x: event.clientX, y: event.clientY, brush: next });
   }
@@ -246,6 +268,10 @@ export function PetStudio({ onSave, hasSavedPet }: { onSave: (pet: string) => bo
               </button>
             ))}
           </div>
+          {(rainbowUnlocked || goldUnlocked) && <div className="studio-reward-tools" aria-label="Prize pencils">
+            {rainbowUnlocked && toolButton("Rainbow pencil", { tool: "rainbow", color: "#e63d43" })}
+            {goldUnlocked && toolButton("Golden pencil", { tool: "gold", color: "#c79512" })}
+          </div>}
           <p className="studio-hint">Pick a tool or drag it onto the paper.</p>
         </div>
         <div className="studio-workspace">
