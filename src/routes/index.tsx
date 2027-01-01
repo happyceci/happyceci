@@ -1,8 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PetStudio } from "../components/PetStudio";
+import { upgradePetImage } from "../components/petImage";
 
-const petStorageKey = "happyceci.saved-pet.v1";
+const petStorageKey = "happyceci.saved-pet.v2";
+const legacyPetStorageKey = "happyceci.saved-pet.v1";
 
 export const Route = createFileRoute("/")({
   component: Home,
@@ -11,23 +13,88 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const [savedPet, setSavedPet] = useState<string | null>(null);
+  const [petMenuOpen, setPetMenuOpen] = useState(false);
+  const petMenu = useRef<HTMLElement>(null);
+  const petRevision = useRef(0);
 
   useEffect(() => {
+    let active = true;
+    const revision = petRevision.current;
     try {
       const pet = localStorage.getItem(petStorageKey);
-      if (pet?.startsWith("data:image/png;base64,")) setSavedPet(pet);
+      const legacy = localStorage.getItem(legacyPetStorageKey);
+      if (pet?.startsWith("data:image/png;base64,")) {
+        setSavedPet(pet);
+      } else if (legacy?.startsWith("data:image/png;base64,")) {
+        setSavedPet(legacy);
+        void upgradePetImage(legacy).then((upgraded) => {
+          if (!active || petRevision.current !== revision) return;
+          setSavedPet(upgraded);
+          try {
+            localStorage.setItem(petStorageKey, upgraded);
+            localStorage.removeItem(legacyPetStorageKey);
+          } catch {
+            // Keep showing the upgraded drawing even if storage is full.
+          }
+        }).catch(() => { /* Keep the original pet if conversion fails. */ });
+      }
     } catch {
       // The app still works if the browser blocks local storage.
     }
+    function onStorage(event: StorageEvent) {
+      if (event.key !== petStorageKey && event.key !== null) return;
+      petRevision.current++;
+      setSavedPet(event.newValue?.startsWith("data:image/png;base64,") ? event.newValue : null);
+      setPetMenuOpen(false);
+    }
+    window.addEventListener("storage", onStorage);
+    return () => {
+      active = false;
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
 
+  useEffect(() => {
+    if (!petMenuOpen) return;
+    function closeOnOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !petMenu.current?.contains(event.target)) setPetMenuOpen(false);
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setPetMenuOpen(false);
+    }
+    function closeOnNavigation() { setPetMenuOpen(false); }
+    document.addEventListener("pointerdown", closeOnOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("hashchange", closeOnNavigation);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("hashchange", closeOnNavigation);
+    };
+  }, [petMenuOpen]);
+
   function savePet(pet: string) {
+    petRevision.current++;
     setSavedPet(pet);
+    setPetMenuOpen(false);
     try {
       localStorage.setItem(petStorageKey, pet);
+      localStorage.removeItem(legacyPetStorageKey);
       return true;
     } catch {
       return false;
+    }
+  }
+
+  function deletePet() {
+    petRevision.current++;
+    setSavedPet(null);
+    setPetMenuOpen(false);
+    try {
+      localStorage.removeItem(legacyPetStorageKey);
+      localStorage.removeItem(petStorageKey);
+    } catch {
+      // The companion is still removed from the current session.
     }
   }
 
@@ -66,7 +133,7 @@ function Home() {
           <a className="pet-choice" href="#pet-studio">Create now</a>
         </div>
       </section>
-      <PetStudio onSave={savePet} />
+      <PetStudio onSave={savePet} hasSavedPet={savedPet !== null} />
       <section id="animal-games" className="animals-stage" aria-label="Animal Games">
         <a className="back-button" href="#game-selection" aria-label="Go back to game choices">
           <span aria-hidden="true">←</span> Go back
@@ -99,9 +166,22 @@ function Home() {
         </div>
       </section>
       {savedPet && (
-        <aside className="saved-pet" aria-label="Your pet companion">
-          <img src={savedPet} alt="Your saved pet drawing" />
-          <span>My pet</span>
+        <aside ref={petMenu} className="saved-pet" aria-label="Your pet companion">
+          <button
+            className="saved-pet-toggle"
+            type="button"
+            aria-label="My pet"
+            aria-expanded={petMenuOpen}
+            aria-controls={petMenuOpen ? "pet-actions" : undefined}
+            onClick={() => setPetMenuOpen((open) => !open)}
+          >
+            <img src={savedPet} alt="Your saved pet drawing" />
+          </button>
+          {petMenuOpen && (
+            <div id="pet-actions" className="saved-pet-actions">
+              <button className="delete-pet-button" type="button" onClick={deletePet}>Delete pet</button>
+            </div>
+          )}
         </aside>
       )}
     </main>

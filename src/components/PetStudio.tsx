@@ -1,4 +1,6 @@
-import { useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+
+import { removeOutsidePaper } from "./petImage";
 
 type Tool = "pencil" | "marker" | "eraser";
 type Brush = { tool: Tool; color: string };
@@ -19,7 +21,7 @@ function ToolShape({ brush }: { brush: Brush }) {
   return <span aria-hidden="true" className={`drawing-tool-shape tool-${brush.tool}`} style={{ "--ink": brush.color } as CSSProperties} />;
 }
 
-export function PetStudio({ onSave }: { onSave: (pet: string) => boolean }) {
+export function PetStudio({ onSave, hasSavedPet }: { onSave: (pet: string) => boolean; hasSavedPet: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const initialBrush: Brush = { tool: "pencil", color: colors[0][1] };
   const [brush, setBrush] = useState<Brush>(initialBrush);
@@ -29,6 +31,10 @@ export function PetStudio({ onSave }: { onSave: (pet: string) => boolean }) {
   const [undoCount, setUndoCount] = useState(0);
   const [ghost, setGhost] = useState<Ghost | null>(null);
   const [status, setStatus] = useState("");
+
+  useEffect(() => {
+    if (!hasSavedPet) setStatus((message) => message.startsWith("Your pet") ? "" : message);
+  }, [hasSavedPet]);
 
   function selectBrush(next: Brush) {
     brushRef.current = next;
@@ -162,13 +168,21 @@ export function PetStudio({ onSave }: { onSave: (pet: string) => boolean }) {
     left = Math.max(0, left - 16); top = Math.max(0, top - 16);
     right = Math.min(width - 1, right + 16); bottom = Math.min(height - 1, bottom + 16);
     const cropWidth = right - left + 1, cropHeight = bottom - top + 1;
+    // Remove only outside paper before resizing, so closed white areas survive.
+    const cropped = document.createElement("canvas");
+    cropped.width = cropWidth;
+    cropped.height = cropHeight;
+    const croppedContext = cropped.getContext("2d", { willReadFrequently: true });
+    if (!croppedContext) return;
+    const pixels = ctx.getImageData(left, top, cropWidth, cropHeight);
+    croppedContext.putImageData(removeOutsidePaper(pixels), 0, 0);
     const scale = Math.min(1, 400 / Math.max(cropWidth, cropHeight));
     const pet = document.createElement("canvas");
     pet.width = Math.max(1, Math.round(cropWidth * scale));
     pet.height = Math.max(1, Math.round(cropHeight * scale));
     const petContext = pet.getContext("2d");
     if (!petContext) return;
-    petContext.drawImage(paper, left, top, cropWidth, cropHeight, 0, 0, pet.width, pet.height);
+    petContext.drawImage(cropped, 0, 0, pet.width, pet.height);
     const saved = onSave(pet.toDataURL("image/png"));
     setStatus(saved ? "Your pet is saved! Look for it on every page." : "Your pet is here, but this browser could not save it for next time.");
   }
