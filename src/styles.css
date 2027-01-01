@@ -894,3 +894,60 @@ body {
   text-align: center;
   font-size: .9rem;
 }
+
+
+/* Character creation screen, keeping the Dressers pink and red theme. */
+.dressers-choice[href] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
+}
+.character-stage {
+  display: none;
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  align-items: center;
+  justify-content: center;
+  padding: 78px 16px 30px;
+  background-color: #ffb9d6;
+  background-image:
+    radial-gradient(circle at center, #d92743 0 12px, transparent 12.7px),
+    radial-gradient(circle at center, #d92743 0 12px, transparent 12.7px);
+  background-size: 84px 84px;
+  background-position: 0 0, 42px 42px;
+}
+.character-stage:target { display: flex; }
+.character-stage:target ~ .hero-stage { display: none; }
+.character-stage > .back-button {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+  z-index: 2;
+}
+.character-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: clamp(12px, 6vw, 70px);
+  width: min(740px, 100%);
+  margin: auto;
+  padding: clamp(12px, 3vw, 30px);
+  border-radius: 36px;
+  background: rgb(255 239 246 / 90%);
+  box-shadow: 0 10px 24px rgb(142 24 65 / 16%);
+}
+.dressers-character {
+  display: block;
+  width: 100%;
+  height: min(62vh, 525px);
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 7px 5px rgb(125 60 82 / 12%));
+}
+@media (max-width: 640px) {
+  .character-pair { padding: 12px; gap: 12px; border-radius: 24px; }
+  .dressers-character { height: min(66vw, 55vh); }
+}

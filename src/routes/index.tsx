@@ -204,7 +204,16 @@ function Home() {
         </a>
         <div className="dressers-buttons" aria-label="Dressers choices">
           <button className="dressers-choice" type="button">Help</button>
-          <button className="dressers-choice" type="button">Make your own character</button>
+          <a className="dressers-choice" href="#dressers-character">Make your own character</a>
+        </div>
+      </section>
+      <section id="dressers-character" className="character-stage" aria-label="Make your own character">
+        <a className="back-button" href="#dressers" aria-label="Go back to Dressers">
+          <span aria-hidden="true">←</span> Go back
+        </a>
+        <div className="character-pair">
+          <img className="dressers-character" src="/dressers-boy.webp" alt="A cute cartoon boy" />
+          <img className="dressers-character" src="/dressers-girl.webp" alt="A cute cartoon girl" />
         </div>
       </section>
       <section id="draw-a-pet" className="pet-stage" aria-label="Draw a Pet">
