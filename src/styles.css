@@ -751,3 +751,56 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .saved-pet { animation: none !important; }
 }
+
+
+/* Feed a pet and show its brief green reward above the drawing. */
+.saved-pet-actions { gap: 8px; }
+.feed-pet-button {
+  appearance: none;
+  min-height: 44px;
+  padding: 10px 17px;
+  border: 2px solid #286c35;
+  border-radius: 13px;
+  background: #419c4d;
+  color: #fff;
+  box-shadow: 0 3px 0 #286c35, 0 5px 14px rgb(30 68 33 / 18%);
+  font: inherit;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.feed-pet-button:hover { background: #32873f; }
+.feed-pet-button:focus-visible { outline: 3px solid #704bc4; outline-offset: 3px; }
+.pet-feed-feedback {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 2px);
+  transform: translateX(-50%);
+  z-index: 2;
+  color: #168c35;
+  font-size: clamp(1.55rem, 3.5vw, 2.15rem);
+  line-height: 1;
+  font-weight: 950;
+  text-shadow: 1px 1px #fff, -1px 1px #fff, 1px -1px #fff, -1px -1px #fff, 0 2px 4px rgb(0 0 0 / 20%);
+  pointer-events: none;
+  animation: pet-fed-pop .22s ease-out;
+}
+@keyframes pet-fed-pop {
+  from { transform: translateX(-50%) scale(.55); }
+  to { transform: translateX(-50%) scale(1); }
+}
+.saved-pet:has(.pet-feed-feedback) { animation-play-state: paused; }
+.saved-pet:has(.pet-feed-feedback) .saved-pet-actions {
+  bottom: calc(100% + 42px);
+}
+.home-page:has(.studio-stage:target) .pet-feed-feedback {
+  top: 0;
+  bottom: auto;
+}
+.home-page:has(.studio-stage:target) .saved-pet:has(.pet-feed-feedback) .saved-pet-actions {
+  bottom: auto;
+  top: calc(100% + 8px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pet-feed-feedback { animation: none; }
+}

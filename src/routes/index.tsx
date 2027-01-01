@@ -14,6 +14,7 @@ export const Route = createFileRoute("/")({
 function Home() {
   const [savedPet, setSavedPet] = useState<string | null>(null);
   const [petMenuOpen, setPetMenuOpen] = useState(false);
+  const [feedFlash, setFeedFlash] = useState(0);
   const petMenu = useRef<HTMLElement>(null);
   const petRevision = useRef(0);
 
@@ -46,6 +47,7 @@ function Home() {
       petRevision.current++;
       setSavedPet(event.newValue?.startsWith("data:image/png;base64,") ? event.newValue : null);
       setPetMenuOpen(false);
+      setFeedFlash(0);
     }
     window.addEventListener("storage", onStorage);
     return () => {
@@ -73,10 +75,22 @@ function Home() {
     };
   }, [petMenuOpen]);
 
+  useEffect(() => {
+    if (!feedFlash) return;
+    const timeout = window.setTimeout(() => setFeedFlash(0), 3000);
+    return () => window.clearTimeout(timeout);
+  }, [feedFlash]);
+
+  function feedPet() {
+    setPetMenuOpen(false);
+    setFeedFlash((flash) => flash + 1);
+  }
+
   function savePet(pet: string) {
     petRevision.current++;
     setSavedPet(pet);
     setPetMenuOpen(false);
+    setFeedFlash(0);
     try {
       localStorage.setItem(petStorageKey, pet);
       localStorage.removeItem(legacyPetStorageKey);
@@ -90,6 +104,7 @@ function Home() {
     petRevision.current++;
     setSavedPet(null);
     setPetMenuOpen(false);
+    setFeedFlash(0);
     try {
       localStorage.removeItem(legacyPetStorageKey);
       localStorage.removeItem(petStorageKey);
@@ -177,8 +192,12 @@ function Home() {
           >
             <img src={savedPet} alt="Your saved pet drawing" />
           </button>
+          {feedFlash > 0 && (
+            <span key={feedFlash} className="pet-feed-feedback" role="status" aria-label="Pet fed, plus one">+1</span>
+          )}
           {petMenuOpen && (
             <div id="pet-actions" className="saved-pet-actions">
+              <button className="feed-pet-button" type="button" onClick={feedPet}>Feed pet</button>
               <button className="delete-pet-button" type="button" onClick={deletePet}>Delete pet</button>
             </div>
           )}
