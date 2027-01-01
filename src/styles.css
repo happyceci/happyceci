@@ -804,3 +804,93 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .pet-feed-feedback { animation: none; }
 }
+
+
+/* Read and listen to the Draw a Pet instructions. */
+.pet-help-stage {
+  display: none;
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  padding: 80px 20px 110px;
+  align-items: flex-start;
+  justify-content: center;
+  background: linear-gradient(135deg, #ff838c 0%, #ffc079 16%, #ffed8f 33%, #a8e7a3 49%, #8fdcf5 65%, #b5b4f7 81%, #eeb4f1 100%);
+}
+.pet-help-stage:target { display: flex; }
+.pet-help-stage:target ~ .hero-stage { display: none; }
+.pet-help-stage > .back-button {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+  z-index: 2;
+}
+.pet-help-paper {
+  width: min(700px, 100%);
+  margin: auto;
+  padding: clamp(20px, 4vw, 38px);
+  border: 3px solid #836aae;
+  background: rgb(255 255 255 / 96%);
+  border-radius: 28px;
+  color: #352643;
+  box-shadow: 0 8px 0 #836aae, 0 14px 28px rgb(75 49 120 / 16%);
+}
+.pet-help-paper h1 {
+  margin: 0 0 20px;
+  font-size: clamp(1.8rem, 5vw, 2.7rem);
+  font-weight: 850;
+  color: #503b7e;
+  letter-spacing: -.04em;
+  text-align: center;
+}
+.pet-help-audio { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.pet-help-listen, .pet-help-stop, .pet-help-create {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 12px 20px;
+  border: 2px solid #6b559c;
+  border-radius: 14px;
+  background: #f5edff;
+  color: #503b7e;
+  appearance: none;
+  text-decoration: none;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+}
+.pet-help-listen { background: #6b559c; color: #fff; }
+.pet-help-listen:hover { background: #503b7e; }
+.pet-help-stop:hover { background: #e8d9fa; }
+.pet-help-listen:focus-visible, .pet-help-stop:focus-visible, .pet-help-create:focus-visible {
+  outline: 3px solid #503b7e;
+  outline-offset: 3px;
+}
+.pet-help-steps {
+  display: grid;
+  gap: 15px;
+  margin: 26px 0;
+  padding-left: 1.65em;
+  font-size: clamp(1rem, 2.5vw, 1.17rem);
+  line-height: 1.55;
+  font-weight: 550;
+}
+.pet-help-steps li { padding-left: .3em; }
+.pet-help-steps li::marker { color: #6b559c; font-weight: 850; }
+.pet-help-create {
+  display: flex;
+  width: min(290px, 100%);
+  margin: 0 auto;
+  background: #4e8849;
+  color: #fff;
+  border-color: #386335;
+  box-shadow: 0 3px 0 #386335;
+}
+.pet-help-create:hover { background: #3f753e; }
+.pet-help-error {
+  margin: 14px 0 0;
+  color: #77506b;
+  text-align: center;
+  font-size: .9rem;
+}

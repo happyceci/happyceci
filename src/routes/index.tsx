@@ -5,6 +5,14 @@ import { upgradePetImage } from "../components/petImage";
 
 const petStorageKey = "happyceci.saved-pet.v2";
 const legacyPetStorageKey = "happyceci.saved-pet.v1";
+const petHelpSteps = [
+  "Tap Create now to open your drawing desk.",
+  "Pick up a pencil, marker, or colored pencil. Draw your pet on the paper with your mouse or finger.",
+  "Use the eraser, Undo, or Clear paper if you make a mistake.",
+  "When your pet is ready, tap Save my pet. Your pet will follow you around the website, and sometimes it will move.",
+  "Tap your pet and choose Feed pet. A green plus one will appear above its head for three seconds.",
+  "If you want to remove your pet, tap it and choose Delete pet."
+];
 
 export const Route = createFileRoute("/")({
   component: Home,
@@ -15,6 +23,9 @@ function Home() {
   const [savedPet, setSavedPet] = useState<string | null>(null);
   const [petMenuOpen, setPetMenuOpen] = useState(false);
   const [feedFlash, setFeedFlash] = useState(0);
+  const [readingHelp, setReadingHelp] = useState(false);
+  const [speechError, setSpeechError] = useState("");
+  const helpSpeech = useRef<SpeechSynthesisUtterance | null>(null);
   const petMenu = useRef<HTMLElement>(null);
   const petRevision = useRef(0);
 
@@ -81,6 +92,63 @@ function Home() {
     return () => window.clearTimeout(timeout);
   }, [feedFlash]);
 
+  function stopPetHelp() {
+    helpSpeech.current = null;
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    setReadingHelp(false);
+  }
+
+  function readPetHelp() {
+    setSpeechError("");
+    if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
+      setSpeechError("Reading aloud is not supported on this browser. You can still read the instructions.");
+      return;
+    }
+    stopPetHelp();
+    const voice = new SpeechSynthesisUtterance("How to play Draw a Pet. " + petHelpSteps.join(" "));
+    voice.lang = "en-US";
+    voice.rate = 0.92;
+    const voices = window.speechSynthesis.getVoices();
+    const english = voices.find((item) => item.lang === "en-US" && item.default) ??
+      voices.find((item) => item.lang === "en-US") ??
+      voices.find((item) => item.lang.startsWith("en"));
+    if (english) voice.voice = english;
+    helpSpeech.current = voice;
+    setReadingHelp(true);
+    voice.onend = () => {
+      if (helpSpeech.current !== voice) return;
+      helpSpeech.current = null;
+      setReadingHelp(false);
+    };
+    voice.onerror = (event) => {
+      if (helpSpeech.current !== voice) return;
+      helpSpeech.current = null;
+      setReadingHelp(false);
+      if (event.error !== "canceled" && event.error !== "interrupted") {
+        setSpeechError("The voice couldn't start. Try Listen again, or read the steps below.");
+      }
+    };
+    try {
+      window.speechSynthesis.speak(voice);
+    } catch {
+      helpSpeech.current = null;
+      setReadingHelp(false);
+      setSpeechError("The voice couldn't start. Try Listen again, or read the steps below.");
+    }
+  }
+
+  useEffect(() => {
+    function stopWhenLeaving() {
+      if (window.location.hash !== "#pet-help") stopPetHelp();
+    }
+    window.addEventListener("hashchange", stopWhenLeaving);
+    return () => {
+      window.removeEventListener("hashchange", stopWhenLeaving);
+      helpSpeech.current = null;
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    };
+  }, []);
+
   function feedPet() {
     setPetMenuOpen(false);
     setFeedFlash((flash) => flash + 1);
@@ -144,8 +212,27 @@ function Home() {
           <span aria-hidden="true">←</span> Go back
         </a>
         <div className="pet-buttons" aria-label="Draw a Pet choices">
-          <button className="pet-choice" type="button">Help</button>
+          <a className="pet-choice" href="#pet-help" onClick={() => readPetHelp()}>Help</a>
           <a className="pet-choice" href="#pet-studio">Create now</a>
+        </div>
+      </section>
+      <section id="pet-help" className="pet-help-stage" aria-label="Draw a Pet help">
+        <a className="back-button" href="#draw-a-pet" aria-label="Go back to Draw a Pet" onClick={stopPetHelp}>
+          <span aria-hidden="true">←</span> Go back
+        </a>
+        <div className="pet-help-paper">
+          <h1>How to play</h1>
+          <div className="pet-help-audio">
+            <button className="pet-help-listen" type="button" onClick={readPetHelp}>Listen again</button>
+            {readingHelp && (
+              <button className="pet-help-stop" type="button" onClick={stopPetHelp}>Stop reading</button>
+            )}
+          </div>
+          {speechError && <p className="pet-help-error" role="status">{speechError}</p>}
+          <ol className="pet-help-steps">
+            {petHelpSteps.map((step) => <li key={step}>{step}</li>)}
+          </ol>
+          <a className="pet-help-create" href="#pet-studio" onClick={stopPetHelp}>Create now</a>
         </div>
       </section>
       <PetStudio onSave={savePet} hasSavedPet={savedPet !== null} />
