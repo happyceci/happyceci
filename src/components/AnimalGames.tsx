@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { drawingPrizes, drawingPrize, isMoldTool, type PrizeTool } from "./prizeCatalog";
 
-import { emptyEconomy, readEconomy, exchangeStars, buyItem, useItem, waterPlant, type Economy, type ActionResult } from "./shopEconomy";
+import { emptyEconomy, readEconomy, exchangeStars, buyItem, useItem, waterPlant, sellPlant, harvestPlant, feedAnimal, chooseCompanion, clearCompanion, type Economy, type ActionResult } from "./shopEconomy";
 
 const prizeKey = "happyceci.animal-prizes.v1";
 type PrizeProgress = { won: number; claimed: number; matchWins: number; downgraded: number[]; economy: Economy };
@@ -81,6 +81,11 @@ export function usePrizeProgress() {
     buy: (id: string) => apply(e => buyItem(e, id)),
     use: (id: string, target?: number) => apply(e => useItem(e, id, target)),
     water: (target: number) => apply(e => waterPlant(e, target)),
+    sell: (target: number) => apply(e => sellPlant(e, target)),
+    harvest: (target: number) => apply(e => harvestPlant(e, target)),
+    feedAnimal: (id: string, food: string) => apply(e => feedAnimal(e, id, food)),
+    chooseCompanion: (id: string) => apply(e => chooseCompanion(e, id)),
+    clearCompanion: () => apply(clearCompanion),
   };
 }
 export function PrizeChest({ progress, claim }: { progress: PrizeProgress; claim: () => Prize | null }) {

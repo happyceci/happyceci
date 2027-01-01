@@ -1351,3 +1351,62 @@ body {
 .garden-plant .garden-pot { width: 70px; height: 42px; }
 .garden-plant .water-button { justify-self: center; min-width: 92px; }
 .garden-plant .water-button:disabled { background: transparent; color: #49682d; }
+
+
+/* Plant sales and harvest controls appear only beside the selected pot. */
+.garden-plant-actions { display: grid; justify-items: center; gap: 7px; margin-top: 8px; }
+.plant-sale, .plant-harvest, .care-feed-button, .care-follow {
+  appearance: none; cursor: pointer; font: inherit; font-size: .84rem; font-weight: 800;
+  border-radius: 11px; padding: 8px 10px; border: 2px solid #b67c25;
+  color: #714c14; background: #ffe7a0; box-shadow: 0 2px 0 #d3a847;
+}
+.plant-sale { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 7px; }
+.plant-sale span { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plant-harvest { background: #e1f6ca; color: #386d35; border-color: #8fba73; box-shadow: 0 2px 0 #8fba73; }
+.garden-plant-actions button:disabled { background: #dbe4ca; border-color: #b6c79f; color: #76836a; box-shadow: none; cursor: default; }
+.garden-plant-actions small { color: #416536; font-size: .72rem; font-weight: 700; }
+.garden-empty { text-align: center; color: #416536; font-weight: 750; margin: 8px 0 16px; }
+
+/* Each owned animal has a walking lane and can be tapped while moving. */
+.garden-animal-path { height: calc((var(--pet-size) + 32px) * var(--lanes)); overflow: visible; }
+.garden-animal-walker {
+  appearance: none; cursor: pointer; pointer-events: auto; padding: 0; border: none; background: transparent;
+  bottom: calc(var(--lane) * (var(--pet-size) + 32px) + 8px);
+  animation-delay: var(--delay);
+  height: calc(var(--pet-size) + 20px);
+  transform-origin: center bottom;
+}
+.garden-animal-walker:hover, .garden-animal-walker:focus-visible, .garden-animal-walker.animal-selected { animation-play-state: paused; z-index: 3; }
+.garden-animal-walker.animal-selected .garden-pet-steps,
+.garden-animal-walker:hover .garden-pet-steps,
+.garden-animal-walker:focus-visible .garden-pet-steps { animation-play-state: paused; }
+.garden-animal-body { display: block; transform: scale(var(--grown-scale)); transform-origin: center bottom; }
+.garden-animal-walker.animal-selected .garden-pet-shadow { background: #507a3460; box-shadow: 0 0 0 3px #fff4a9; }
+.garden-animal-walker:focus-visible { outline: 3px solid #527f37; border-radius: 14px; outline-offset: 3px; }
+.garden-animal-plus { position: absolute; top: 0; color: #178c3c; font-weight: 950; font-size: 1.3rem; text-shadow: 0 1px white, 1px 0 white, -1px 0 white; animation: garden-feed-plus 3s ease-out both; }
+@keyframes garden-feed-plus { 0% { opacity: 1; transform: translateY(0); } 70% { opacity: 1; transform: translateY(-23px); } 100% { opacity: 0; transform: translateY(-31px); } }
+.garden-animal-care { background: #fffbe6; color: #456b36; border: 2px solid #a3bf77; border-radius: 16px; padding: 12px; margin-top: 3px; max-width: 520px; }
+.garden-care-header { display: flex; align-items: center; gap: 10px; }
+.care-animal-icon { font-size: 2.6rem; line-height: 1; }
+.garden-care-header h2 { font-size: 1.12rem; margin: 0 0 3px; }
+.care-growth { font-size: .86rem; font-weight: 800; color: #668546; }
+.care-close { margin-left: auto; border: none; font: inherit; font-size: 1.5rem; cursor: pointer; font-weight: 800; background: #e6edcc; border-radius: 50%; width: 34px; height: 34px; color: #426235; }
+.care-feed { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.care-feed p { font-size: .87rem; font-weight: 700; margin: 0; color: #596c49; }
+.care-feed-button { background: #dff3d2; color: #356934; border-color: #84b66a; box-shadow: 0 2px 0 #84b66a; }
+.care-feed-button > span { font-size: .75rem; opacity: .85; }
+.care-follow { margin-top: 11px; background: #8058c7; color: white; border-color: #654597; box-shadow: 0 2px 0 #614390; min-height: 40px; }
+.care-follow:disabled { background: #e4ecd5; color: #60754e; border-color: #c1d0aa; box-shadow: none; cursor: default; }
+.garden-food-stock { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.garden-food-stock span { background: #eaf6d4; color: #476c37; border: 1px solid #c2dca1; border-radius: 10px; padding: 6px 9px; font-size: .82rem; font-weight: 750; }
+.garden-following-toggle span { font-size: clamp(4rem,10vw,7rem); line-height: 1; filter: drop-shadow(0 5px 3px #0002); }
+.garden-following-actions { gap: 7px; min-width: 150px; }
+.garden-following-actions .shop-use { white-space: nowrap; font-size: .85rem; }
+.my-garden-stage:target ~ .garden-following-pet { display: none; }
+.home-page:has(.studio-stage:target) .garden-following-toggle span { font-size: clamp(2rem,6vw,3.5rem); }
+@media (prefers-reduced-motion: reduce) {
+  .garden-animal-walker { animation: none; left: calc((var(--lane) * 10 + 10) * 1%); }
+  .garden-animal-walker:nth-child(3n+2) { left: 45%; }
+  .garden-animal-walker:nth-child(3n+3) { left: 75%; }
+  .garden-animal-plus { animation: none; opacity: 1; }
+}

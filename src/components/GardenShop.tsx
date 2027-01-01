@@ -1,5 +1,5 @@
-import { useState, type CSSProperties } from "react";
-import { catalog, hasGarden, hasBloom, shopItem, purchaseBlock, repeatable, MAX_COINS, STAR_VALUE, MATURE, type ShopItem, type Economy, type ActionResult } from "./shopEconomy";
+import { useEffect, useState, type CSSProperties } from "react";
+import { catalog, hasGarden, hasBloom, shopItem, purchaseBlock, repeatable, MAX_COINS, STAR_VALUE, MATURE, PET_MATURE, petInfo, salePrice, availableFood, type ShopItem, type Economy, type ActionResult } from "./shopEconomy";
 
 type Buy = (id: string) => ActionResult;
 type Use = (id: string, target?: number) => ActionResult;
@@ -20,18 +20,28 @@ export function ExchangeControls({ economy, stars, exchange }: { economy: Econom
     {message && <div className="exchange-message" role="status">{message}</div>}
   </div>;
 }
-export function ShopPet({ economy, inGarden = false }: { economy: Economy; inGarden?: boolean }) {
-  const pet = shopItem(economy.activePet);
-  if (!pet) return null;
-  if (inGarden) {
-    return <div className="garden-pet-path">
-      <span className="garden-pet-walker" role="img" aria-label={pet.name + " walking around the garden"}>
-        <span className="garden-pet-shadow" aria-hidden="true" />
-        <span className="garden-pet-steps" aria-hidden="true">{pet.icon}</span>
-      </span>
-    </div>;
-  }
-  return <span className="shop-pet-companion" role="img" aria-label={pet.name}>{pet.icon}</span>;
+export function ShopPet({ economy }: { economy: Economy }) {
+  const pet = petInfo(economy, economy.activePet);
+  return pet && !economy.companionPet ? <span className="shop-pet-companion" role="img" aria-label={pet.name}>{pet.icon}</span> : null;
+}
+export function GardenFollower({ economy, hasDrawing, clear }: { economy: Economy; hasDrawing: boolean; clear: () => ActionResult }) {
+  const pet = petInfo(economy, economy.companionPet);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const close = () => setOpen(false);
+    window.addEventListener("hashchange", close);
+    return () => window.removeEventListener("hashchange", close);
+  }, []);
+  if (!pet?.grown) return null;
+  return <aside className="saved-pet garden-following-pet" aria-label="Your grown animal companion">
+    <button type="button" className="saved-pet-toggle garden-following-toggle" aria-label={"My pet: " + pet.name} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <span role="img" aria-label={pet.name}>{pet.icon}</span>
+    </button>
+    {open && <div className="saved-pet-actions garden-following-actions">
+      <a className="shop-use" href="#my-garden" onClick={() => setOpen(false)}>Visit garden</a>
+      <button className="shop-use" type="button" onClick={() => { clear(); setOpen(false); }}>{hasDrawing ? "Use my drawn pet" : "Return to garden"}</button>
+    </div>}
+  </aside>;
 }
 const tabs = [
   { id: "all", name: "All" }, { id: "garden", name: "Garden" }, { id: "pet", name: "Pets" },
@@ -89,14 +99,29 @@ export function ShopScene({ economy, buy, use }: { economy: Economy; buy: Buy; u
     </div>
   </section>;
 }
-export function GardenScene({ economy, use, water }: { economy: Economy; use: Use; water: (id: number) => ActionResult }) {
-  const [selected, setSelected] = useState(1);
+type GardenActions = {
+  economy: Economy; use: Use; water: (id: number) => ActionResult;
+  sell: (id: number) => ActionResult; harvest: (id: number) => ActionResult;
+  feed: (id: string, food: string) => ActionResult; choose: (id: string) => ActionResult;
+};
+export function GardenScene({ economy, use, water, sell, harvest, feed, choose }: GardenActions) {
+  const [selected, setSelected] = useState<number | null>(null);
+  const [selectedAnimal, setSelectedAnimal] = useState<string | null>(null);
+  const [feedFlash, setFeedFlash] = useState(0);
+  useEffect(() => {
+    if (!feedFlash) return;
+    const timeout = window.setTimeout(() => setFeedFlash(0), 3000);
+    return () => window.clearTimeout(timeout);
+  }, [feedFlash]);
   const [message, setMessage] = useState("");
   const [messageOk, setMessageOk] = useState(true);
   const [watered, setWatered] = useState<number | null>(null);
   const [waterCount, setWaterCount] = useState(0);
   const current = economy.plants.find(p => p.id === selected) ?? economy.plants[0];
   const decor = shopItem(economy.activeDecor);
+  const pets = catalog.filter(item => item.kind === "pet" && economy.owned[item.id]).map(item => petInfo(economy, item.id)!);
+  const animal = petInfo(economy, selectedAnimal);
+  const foods = catalog.filter(item => item.food && availableFood(economy, item.id) > 0);
   const bag = catalog.filter(item => economy.owned[item.id] && ["plant", "pot", "supply", "tool", "can", "decor"].includes(item.kind));
   function show(result: ActionResult) { setMessage(result.message); setMessageOk(result.ok); }
   return <section id="my-garden" className="my-garden-stage" aria-label="My garden">
@@ -105,7 +130,7 @@ export function GardenScene({ economy, use, water }: { economy: Economy; use: Us
       <CoinBalance amount={economy.coins} />
     </div>
     <div className="my-garden-heading"><div><h1>My garden</h1>
-      <p>{!hasGarden(economy) ? "Your garden is waiting for you!" : hasBloom(economy) ? "Your flowers are glowing! Visit the shop for more plants." : "Water your first plant three times until it glows."}</p></div>
+      <p>{!hasGarden(economy) ? "Your garden is waiting for you!" : hasBloom(economy) ? "Tap plants to sell or harvest them. Feed your animals with the food you grow!" : "Water your first plant three times until it glows."}</p></div>
       <a className="shop-visit" href="#animal-shop">🦆 Shop</a>
     </div>
     {!hasGarden(economy) ? <div className="garden-locked"><span>🏡</span><h2>Buy your garden for {coin} 300</h2><a className="shop-use" href="#animal-shop">Go to shop</a></div> : <>
@@ -118,7 +143,7 @@ export function GardenScene({ economy, use, water }: { economy: Economy; use: Us
             const item = shopItem(plant.kind);
             const grown = plant.growth >= MATURE;
             return <article key={plant.id} className={"garden-plant" + (current?.id === plant.id ? " selected" : "") + (grown ? " plant-grown" : "")}>
-              <button type="button" className="plant-select" aria-pressed={current?.id === plant.id} aria-label={"Select " + item?.name + " " + plant.id} onClick={() => setSelected(plant.id)}>
+              <button type="button" className="plant-select" aria-pressed={selected === plant.id} aria-label={"Select " + item?.name + " " + plant.id} onClick={() => { setSelected(selected === plant.id ? null : plant.id); setSelectedAnimal(null); }}>
                 <span className="plant-display">
                   {grown && <span className="plant-sparkles" aria-hidden="true">✦ <span>✧</span> ✦</span>}
                   {watered === plant.id && <span className="water-drops" key={waterCount} aria-hidden="true">💧 💧 💧</span>}
@@ -128,16 +153,46 @@ export function GardenScene({ economy, use, water }: { economy: Economy; use: Us
                 <strong>{item?.name}</strong>
                 <span className="growth-dots" aria-label={plant.growth + " of " + MATURE + " growth steps"}>{[1, 2, 3].map(i => <span key={i} className={plant.growth >= i ? "filled" : ""} />)}</span>
               </button>
-              <button type="button" className="water-button" disabled={grown} aria-label={"Water " + item?.name + " " + plant.id} onClick={() => { setSelected(plant.id); const r = water(plant.id); show(r); if (r.ok) { setWatered(plant.id); setWaterCount(i => i + 1); } }}>{grown ? "✨ Grown!" : "💧 Water"}</button>
+              <button type="button" className="water-button" disabled={grown} aria-label={"Water " + item?.name + " " + plant.id} onClick={() => { setSelected(plant.id); setSelectedAnimal(null); const r = water(plant.id); show(r); if (r.ok) { setWatered(plant.id); setWaterCount(i => i + 1); } }}>{grown ? "✨ Grown!" : "💧 Water"}</button>
+              {selected === plant.id && <div className="garden-plant-actions">
+                <button type="button" className="plant-sale" disabled={!grown || economy.coins + salePrice(plant) > MAX_COINS} aria-label={"Sale " + item?.name + " for " + salePrice(plant) + " coins"} onClick={() => { const result = sell(plant.id); show(result); if (result.ok) setSelected(null); }}>
+                  Sale <span>{coin} {salePrice(plant)}</span>
+                </button>
+                {item?.food && <button type="button" className="plant-harvest" disabled={!grown} onClick={() => show(harvest(plant.id))}>Harvest {item.icon}</button>}
+                {!grown && <small>Grow first</small>}
+                {grown && economy.coins + salePrice(plant) > MAX_COINS && <small>Wallet full</small>}
+              </div>}
             </article>;
           })}
         </div>
-        <ShopPet economy={economy} inGarden />
+        {economy.plants.length === 0 && <p className="garden-empty">Your garden has room for new plants!</p>}
+        {pets.length > 0 && <div className="garden-pet-path garden-animal-path" style={{ "--lanes": Math.ceil(pets.length / 3) } as CSSProperties} aria-label="Animals in your garden">
+          {pets.map((pet, index) => <button key={pet.id} type="button" aria-label={"Select " + pet.name} aria-pressed={selectedAnimal === pet.id}
+            className={"garden-pet-walker garden-animal-walker" + (selectedAnimal === pet.id ? " animal-selected" : "")}
+            style={{ "--lane": Math.floor(index / 3), "--delay": "-" + index * 5.6 + "s", "--grown-scale": pet.grown ? 1.35 : 0.84 + pet.growth * 0.14 } as CSSProperties}
+            onClick={() => { setSelectedAnimal(selectedAnimal === pet.id ? null : pet.id); setSelected(null); setFeedFlash(0); }}>
+            <span className="garden-pet-shadow" aria-hidden="true" />
+            <span className="garden-pet-steps" aria-hidden="true"><span className="garden-animal-body">{pet.icon}</span></span>
+            {selectedAnimal === pet.id && feedFlash > 0 && <span key={feedFlash} className="garden-animal-plus" aria-hidden="true">+1</span>}
+          </button>)}
+        </div>}
+        {animal && <div className="garden-animal-care">
+          <div className="garden-care-header"><span className="care-animal-icon" aria-hidden="true">{animal.icon}</span><div>
+            <h2>{animal.name}</h2>
+            <div className="care-growth">{animal.grown ? "✨ Fully grown!" : "Growth: " + animal.growth + " / " + PET_MATURE}</div>
+          </div><button className="care-close" type="button" aria-label="Close animal controls" onClick={() => setSelectedAnimal(null)}>×</button></div>
+          <div className="care-feed">
+            {foods.length ? foods.map(food => <button key={food.id} className="care-feed-button" type="button" onClick={() => { const result = feed(animal.id, food.id); show(result); if (result.ok) setFeedFlash(i => i + 1); }}>Feed {food.icon} {food.name} <span>×{availableFood(economy, food.id)}</span></button>) :
+              <p>Grow some strawberries, carrots, corn or apples to feed this animal.</p>}
+          </div>
+          {animal.grown && <button type="button" className="care-follow" disabled={economy.companionPet === animal.id} onClick={() => show(choose(animal.id))}>{economy.companionPet === animal.id ? "Following you" : "Use as pet"}</button>}
+        </div>}
       </div>
       {message && <div role="status" className={"shop-message" + (messageOk ? "" : " shop-message-error")}>{message}</div>}
       <div className="garden-bag">
         <div className="garden-bag-header"><h2>My garden bag</h2><span>💧 {shopItem(economy.activeCan)?.name ?? "Basic watering can"}</span></div>
         <p>{current ? "Selected plant: " + shopItem(current.kind)?.name + " #" + current.id : "Select a plant to use your tools."}</p>
+        {foods.length > 0 && <div className="garden-food-stock" aria-label="Food available to feed animals">{foods.map(food => <span key={food.id}>{food.icon} {food.name} ×{availableFood(economy, food.id)}</span>)}</div>}
         {bag.length === 0 ? <p>{hasBloom(economy) ? "Your bag is empty. Visit the shop for more plants, pots and tools!" : "Once your first flower glows, buy plants, pots and tools in the shop!"}</p> :
           <div className="bag-items">{bag.map(item => {
             const active = activeItem(economy, item);

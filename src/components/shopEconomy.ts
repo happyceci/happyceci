@@ -1,12 +1,13 @@
 export const MAX_COINS = 9000;
 export const STAR_VALUE = 100;
 export const MATURE = 3;
+export const PET_MATURE = 3;
 
 type Kind = "garden" | "pet" | "plant" | "pot" | "can" | "supply" | "tool" | "decor";
 export type ShopItem = {
   id: string; name: string; icon: string; kind: Kind; price: number;
   rarity: "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary";
-  description: string; boost?: number; color?: string;
+  description: string; boost?: number; color?: string; food?: boolean;
 };
 export const catalog: ShopItem[] = [
   { id: "garden", name: "My garden", icon: "🏡", kind: "garden", price: 300, rarity: "Uncommon", description: "Your own garden with a starter flower." },
@@ -19,7 +20,10 @@ export const catalog: ShopItem[] = [
   { id: "daisy", name: "Daisy", icon: "🌼", kind: "plant", price: 50, rarity: "Common", description: "A sunny little flower." },
   { id: "sunflower", name: "Sunflower", icon: "🌻", kind: "plant", price: 80, rarity: "Common", description: "Grow a bright golden bloom." },
   { id: "tulip", name: "Tulip", icon: "🌷", kind: "plant", price: 120, rarity: "Uncommon", description: "A pretty pink flower." },
-  { id: "strawberry", name: "Strawberry", icon: "🍓", kind: "plant", price: 180, rarity: "Uncommon", description: "Grow a sweet red berry." },
+  { id: "carrot", name: "Carrot", icon: "🥕", kind: "plant", price: 70, rarity: "Common", description: "Grow food for your garden animals.", food: true },
+  { id: "corn", name: "Corn", icon: "🌽", kind: "plant", price: 90, rarity: "Common", description: "Harvest a golden snack for your animals.", food: true },
+  { id: "strawberry", name: "Strawberry", icon: "🍓", kind: "plant", price: 180, rarity: "Uncommon", description: "Grow sweet berries to feed your animals.", food: true },
+  { id: "apple", name: "Apple", icon: "🍎", kind: "plant", price: 200, rarity: "Uncommon", description: "Grow apples for your garden animals.", food: true },
   { id: "cactus", name: "Cactus", icon: "🌵", kind: "plant", price: 200, rarity: "Uncommon", description: "A little desert plant." },
   { id: "rose", name: "Rose", icon: "🌹", kind: "plant", price: 350, rarity: "Rare", description: "A beautiful red rose." },
   { id: "lotus", name: "Lotus", icon: "🪷", kind: "plant", price: 600, rarity: "Epic", description: "A magical-looking blossom." },
@@ -43,14 +47,15 @@ export type GardenPlant = { id: number; kind: string; growth: number; pot: strin
 export type Economy = {
   coins: number; spentStars: number; owned: Record<string, number>; plants: GardenPlant[];
   activePet: string | null; activeCan: string | null; activeDecor: string | null; nextPlantId: number;
+  gardenReady: boolean; food: Record<string, number>; petGrowth: Record<string, number>; companionPet: string | null;
 };
 export type ActionResult = { ok: boolean; message: string };
 type Change = ActionResult & { next: Economy };
-export const emptyEconomy: Economy = { coins: 0, spentStars: 0, owned: {}, plants: [], activePet: null, activeCan: null, activeDecor: null, nextPlantId: 1 };
+export const emptyEconomy: Economy = { coins: 0, spentStars: 0, owned: {}, plants: [], activePet: null, activeCan: null, activeDecor: null, nextPlantId: 1, gardenReady: false, food: {}, petGrowth: {}, companionPet: null };
 const starter = (): GardenPlant => ({ id: 1, kind: "daisy", growth: 0, pot: "", tilled: false });
 const clampInt = (value: unknown, max: number) => typeof value === "number" && Number.isSafeInteger(value) ? Math.max(0, Math.min(value, max)) : 0;
 export function hasGarden(e: Economy) { return !!e.owned.garden; }
-export function hasBloom(e: Economy) { return e.plants.some(plant => plant.growth >= MATURE); }
+export function hasBloom(e: Economy) { return e.gardenReady || e.plants.some(plant => plant.growth >= MATURE); }
 export function repeatable(item: ShopItem) { return ["plant", "pot", "supply"].includes(item.kind); }
 export function readEconomy(value: unknown, earnedStars: number): Economy {
   if (!value || typeof value !== "object") return emptyEconomy;
@@ -69,9 +74,18 @@ export function readEconomy(value: unknown, earnedStars: number): Economy {
       plants.push({ id: p.id, kind: p.kind, growth: clampInt(p.growth, MATURE), pot: shopItem(p.pot)?.kind === "pot" ? p.pot : "", tilled: p.tilled === true });
     }
   }
-  if (owned.garden && !plants.length) plants.push(starter());
+  if (owned.garden && !plants.length && !Array.isArray(data.plants)) plants.push(starter());
   const active = (id: unknown, kind: Kind) => typeof id === "string" && shopItem(id)?.kind === kind && owned[id] ? id : null;
-  return { coins: clampInt(data.coins, MAX_COINS), spentStars: clampInt(data.spentStars, earnedStars), owned, plants,
+  const food: Record<string, number> = {};
+  const petGrowth: Record<string, number> = {};
+  for (const item of catalog) {
+    if (item.food) food[item.id] = clampInt(data.food?.[item.id], 100000);
+    if (item.kind === "pet" && owned[item.id]) petGrowth[item.id] = clampInt(data.petGrowth?.[item.id], PET_MATURE);
+  }
+  const companion = active(data.companionPet, "pet");
+  return { gardenReady: !!owned.garden && (data.gardenReady === true || plants.some(p => p.growth >= MATURE)),
+    food, petGrowth, companionPet: companion && petGrowth[companion] >= PET_MATURE ? companion : null,
+    coins: clampInt(data.coins, MAX_COINS), spentStars: clampInt(data.spentStars, earnedStars), owned, plants,
     activePet: active(data.activePet, "pet"), activeCan: active(data.activeCan, "can"), activeDecor: active(data.activeDecor, "decor"),
     nextPlantId: plants.reduce((max, p) => Math.max(max, p.id + 1), Math.max(1, clampInt(data.nextPlantId, Number.MAX_SAFE_INTEGER - 1))) };
 }
@@ -95,7 +109,8 @@ export function buyItem(e: Economy, id: string): Change {
   const blocked = purchaseBlock(e, item);
   if (blocked) return fail(e, blocked);
   const next: Economy = { ...e, coins: e.coins - item.price, owned: { ...e.owned, [id]: (e.owned[id] || 0) + 1 } };
-  if (item.kind === "garden") { next.plants = [starter()]; next.nextPlantId = 2; }
+  if (item.kind === "garden") { next.plants = [starter()]; next.nextPlantId = 2; next.gardenReady = false; }
+  if (item.kind === "pet" && !next.activePet) next.activePet = id;
   return success(next, item.name + " is yours!");
 }
 export function waterPlant(e: Economy, target: number): Change {
@@ -103,7 +118,7 @@ export function waterPlant(e: Economy, target: number): Change {
   if (!plant || !hasGarden(e)) return fail(e, "Choose a plant first!");
   if (plant.growth >= MATURE) return fail(e, "This plant is fully grown!");
   const growth = Math.min(MATURE, plant.growth + (shopItem(e.activeCan)?.boost ?? 1));
-  return success({ ...e, plants: e.plants.map(p => p.id === target ? { ...p, growth } : p) }, growth === MATURE ? "Your plant is glowing! New garden items are unlocked." : "Your plant grew!");
+  return success({ ...e, gardenReady: hasBloom(e) || growth === MATURE, plants: e.plants.map(p => p.id === target ? { ...p, growth } : p) }, growth === MATURE ? "Your plant is glowing! New garden items are unlocked." : "Your plant grew!");
 }
 export function useItem(e: Economy, id: string, target?: number): Change {
   const item = shopItem(id);
@@ -121,7 +136,70 @@ export function useItem(e: Economy, id: string, target?: number): Change {
     if (plant.growth >= MATURE) return fail(e, "This plant is already fully grown.");
     if (item.kind === "tool" && plant.tilled) return fail(e, "You already loosened this plant's soil.");
     const growth = Math.min(MATURE, plant.growth + (item.boost ?? 1));
-    return success({ ...e, owned: item.kind === "supply" ? consume() : e.owned, plants: e.plants.map(p => p.id === target ? { ...p, growth, tilled: p.tilled || item.kind === "tool" } : p) }, growth >= MATURE ? "Your plant is glowing!" : "Your plant grew!");
+    return success({ ...e, gardenReady: hasBloom(e) || growth >= MATURE, owned: item.kind === "supply" ? consume() : e.owned, plants: e.plants.map(p => p.id === target ? { ...p, growth, tilled: p.tilled || item.kind === "tool" } : p) }, growth >= MATURE ? "Your plant is glowing!" : "Your plant grew!");
   }
   return fail(e, "Visit your garden to use it.");
+}
+
+const adultPets: Record<string, { name: string; icon: string }> = {
+  chick: { name: "Chicken", icon: "🐔" }, rabbit: { name: "Rabbit", icon: "🐇" },
+  kitten: { name: "Cat", icon: "🐈" }, puppy: { name: "Dog", icon: "🐕" },
+  fox: { name: "Fox", icon: "🦊" }, dragon: { name: "Dragon", icon: "🐉" },
+};
+export function petInfo(e: Economy, id: string | null) {
+  const item = shopItem(id);
+  if (!item || item.kind !== "pet" || !e.owned[item.id]) return null;
+  const growth = e.petGrowth[item.id] || 0;
+  const grown = growth >= PET_MATURE;
+  return { ...item, growth, grown, ...(grown ? adultPets[item.id] : {}) };
+}
+export function salePrice(plant: GardenPlant) {
+  return Math.round((shopItem(plant.kind)?.price ?? 0) * 1.5);
+}
+export function sellPlant(e: Economy, target: number): Change {
+  const plant = e.plants.find(p => p.id === target);
+  if (!plant) return fail(e, "Select a plant first.");
+  if (plant.growth < MATURE) return fail(e, "Grow your plant before selling it!");
+  const price = salePrice(plant);
+  if (e.coins + price > MAX_COINS) return fail(e, "Spend some coins first so your wallet has room.");
+  const owned = { ...e.owned };
+  if (plant.pot) owned[plant.pot] = (owned[plant.pot] || 0) + 1;
+  return success({ ...e, gardenReady: true, coins: e.coins + price, owned, plants: e.plants.filter(p => p.id !== target) },
+    "Sold " + shopItem(plant.kind)?.name + " for " + price + " coins!");
+}
+export function harvestPlant(e: Economy, target: number): Change {
+  const plant = e.plants.find(p => p.id === target);
+  const item = plant && shopItem(plant.kind);
+  if (!plant || !item?.food || plant.growth < MATURE) return fail(e, "Grow a food plant until it glows first!");
+  return success({ ...e, gardenReady: true, food: { ...e.food, [item.id]: (e.food[item.id] || 0) + 1 }, plants: e.plants.map(p => p.id === target ? { ...p, growth: 0 } : p) },
+    "Harvested " + item.name + "! Tap a garden animal to feed it.");
+}
+export function availableFood(e: Economy, id: string) {
+  return (e.food[id] || 0) + e.plants.filter(p => p.kind === id && p.growth >= MATURE).length;
+}
+export function feedAnimal(e: Economy, id: string, foodId: string): Change {
+  const pet = petInfo(e, id);
+  const food = shopItem(foodId);
+  if (!hasGarden(e) || !pet) return fail(e, "Choose an animal in your garden!");
+  if (!food?.food || availableFood(e, foodId) < 1) return fail(e, "Grow some food in your garden first.");
+  const nextFood = { ...e.food };
+  let plants = e.plants;
+  if (nextFood[foodId] > 0) nextFood[foodId] -= 1;
+  else {
+    const ripe = plants.find(p => p.kind === foodId && p.growth >= MATURE);
+    if (!ripe) return fail(e, "This food is not ripe yet.");
+    plants = plants.map(p => p.id === ripe.id ? { ...p, growth: 0 } : p);
+  }
+  const growth = Math.min(PET_MATURE, pet.growth + 1);
+  const next = { ...e, gardenReady: hasBloom(e), food: nextFood, plants, petGrowth: { ...e.petGrowth, [id]: growth } };
+  const name = petInfo(next, id)?.name ?? pet.name;
+  return success(next, growth >= PET_MATURE && !pet.grown ? name + " is fully grown! You can use it as your pet now." : pet.grown ? name + " enjoyed the food!" : pet.name + " grew a little bigger!");
+}
+export function chooseCompanion(e: Economy, id: string): Change {
+  const pet = petInfo(e, id);
+  if (!pet?.grown) return fail(e, "Feed your animal until it is fully grown first!");
+  return success({ ...e, companionPet: id, activePet: id }, pet.name + " will follow you around the games!");
+}
+export function clearCompanion(e: Economy): Change {
+  return success({ ...e, companionPet: null }, "Your garden animal is back in the garden.");
 }

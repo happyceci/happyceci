@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { PetStudio } from "../components/PetStudio";
 import { AnimalGames, PrizeChest, usePrizeProgress } from "../components/AnimalGames";
-import { CoinBalance, ExchangeControls, ShopScene, GardenScene, ShopPet } from "../components/GardenShop";
+import { CoinBalance, ExchangeControls, ShopScene, GardenScene, ShopPet, GardenFollower } from "../components/GardenShop";
 import { hasGarden } from "../components/shopEconomy";
 import { upgradePetImage } from "../components/petImage";
 
@@ -161,6 +161,7 @@ function Home() {
   }
 
   function savePet(pet: string) {
+    if (economy.companionPet) prizes.clearCompanion();
     petRevision.current++;
     setSavedPet(pet);
     setPetMenuOpen(false);
@@ -297,7 +298,7 @@ function Home() {
       </section>
       <AnimalGames onWin={prizes.win} matchWins={prizes.progress.matchWins} nextSpecial={prizes.progress.won % 2 === 1} />
       <ShopScene economy={economy} buy={prizes.buy} use={prizes.use} />
-      <GardenScene economy={economy} use={prizes.use} water={prizes.water} />
+      <GardenScene economy={economy} use={prizes.use} water={prizes.water} sell={prizes.sell} harvest={prizes.harvest} feed={prizes.feedAnimal} choose={prizes.chooseCompanion} />
       <section id="game-selection" className="game-selection" aria-label="Game selection">
         <a className="back-button" href="#home" aria-label="Go back to Games">
           <span aria-hidden="true">←</span> Go back
@@ -320,7 +321,8 @@ function Home() {
           </a>
         </div>
       </section>
-      {savedPet && (
+      <GardenFollower economy={economy} hasDrawing={!!savedPet} clear={prizes.clearCompanion} />
+      {savedPet && !economy.companionPet && (
         <aside ref={petMenu} className="saved-pet" aria-label="Your pet companion">
           <button
             className="saved-pet-toggle"
