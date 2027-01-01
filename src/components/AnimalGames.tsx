@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { drawingPrizes, drawingPrize, isMoldTool, type PrizeTool } from "./prizeCatalog";
 
+import { emptyEconomy, readEconomy, exchangeStars, buyItem, useItem, waterPlant, type Economy, type ActionResult } from "./shopEconomy";
+
 const prizeKey = "happyceci.animal-prizes.v1";
-type PrizeProgress = { won: number; claimed: number; matchWins: number; downgraded: number[] };
+type PrizeProgress = { won: number; claimed: number; matchWins: number; downgraded: number[]; economy: Economy };
 type WinOutcome = { special: boolean; downgraded: boolean };
-const emptyProgress: PrizeProgress = { won: 0, claimed: 0, matchWins: 0, downgraded: [] };
+const emptyProgress: PrizeProgress = { won: 0, claimed: 0, matchWins: 0, downgraded: [], economy: emptyEconomy };
 function goldenLuck(mistakes: number) { return Math.max(0, 100 - mistakes * 20); }
 function pairCount(matchWins: number) { return Math.min(12, 4 + matchWins); }
 type Prize = { name: string; icon: string; special: boolean; drawingTool?: PrizeTool };
@@ -15,6 +17,9 @@ function prizeFor(index: number, downgraded = false): Prize {
   if (drawing) return { name: drawing.name, icon: drawing.icon, special, drawingTool: drawing.tool };
   return { name: special ? "3 prize stars" : "1 prize star", icon: special ? "🌟🌟🌟" : "⭐", special };
 }
+function earnedStars(progress: Pick<PrizeProgress, "claimed" | "downgraded">) {
+  return progress.claimed + 2 * Math.floor(progress.claimed / 2) - 2 * progress.downgraded.filter(index => index < progress.claimed).length;
+}
 function readProgress(): PrizeProgress {
   try {
     const data = JSON.parse(localStorage.getItem(prizeKey) ?? "{}");
@@ -24,7 +29,7 @@ function readProgress(): PrizeProgress {
     const downgraded: number[] = Array.isArray(data.downgraded) ?
       [...new Set<number>(data.downgraded.filter((index: unknown): index is number =>
         typeof index === "number" && Number.isSafeInteger(index) && index >= 0 && index < won && index % 2 === 1))] : [];
-    return { won, claimed, matchWins, downgraded };
+    return { won, claimed, matchWins, downgraded, economy: readEconomy(data.economy, earnedStars({ claimed, downgraded })) };
   } catch { return emptyProgress; }
 }
 export function usePrizeProgress() {
@@ -65,7 +70,18 @@ export function usePrizeProgress() {
     update({ ...latest, claimed: latest.claimed + 1 });
     return prize;
   }
-  return { progress, win, claim };
+  function apply(change: (e: Economy, stars: number) => ActionResult & { next: Economy }): ActionResult {
+    const latest = current.current;
+    const result = change(latest.economy, earnedStars(latest) - latest.economy.spentStars);
+    if (result.ok) update({ ...latest, economy: result.next });
+    return { ok: result.ok, message: result.message };
+  }
+  return { progress, win, claim, stars: earnedStars(progress) - progress.economy.spentStars,
+    exchange: () => apply(exchangeStars),
+    buy: (id: string) => apply(e => buyItem(e, id)),
+    use: (id: string, target?: number) => apply(e => useItem(e, id, target)),
+    water: (target: number) => apply(e => waterPlant(e, target)),
+  };
 }
 export function PrizeChest({ progress, claim }: { progress: PrizeProgress; claim: () => Prize | null }) {
   const [open, setOpen] = useState(false);
@@ -75,7 +91,7 @@ export function PrizeChest({ progress, claim }: { progress: PrizeProgress; claim
   const dialog = useRef<HTMLDivElement>(null);
   const pending = progress.won - progress.claimed;
   const gift = revealed ?? (pending > 0 ? prizeFor(progress.claimed, progress.downgraded.includes(progress.claimed)) : null);
-  const stars = progress.claimed + 2 * Math.floor(progress.claimed / 2) - 2 * progress.downgraded.filter((index) => index < progress.claimed).length;
+  const stars = earnedStars(progress) - progress.economy.spentStars;
   useEffect(() => {
     if (!open) return;
     close.current?.focus();
@@ -359,3 +375,4 @@ export function AnimalGames({ onWin, matchWins, nextSpecial }: { onWin: (game: "
     </div>
   </section>;
 }
+

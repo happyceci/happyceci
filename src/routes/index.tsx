@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { PetStudio } from "../components/PetStudio";
 import { AnimalGames, PrizeChest, usePrizeProgress } from "../components/AnimalGames";
+import { CoinBalance, ExchangeControls, ShopScene, GardenScene, ShopPet } from "../components/GardenShop";
+import { hasGarden } from "../components/shopEconomy";
 import { upgradePetImage } from "../components/petImage";
 
 const petStorageKey = "happyceci.saved-pet.v2";
@@ -23,6 +25,7 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const prizes = usePrizeProgress();
+  const economy = prizes.progress.economy;
   const [savedPet, setSavedPet] = useState<string | null>(null);
   const [petMenuOpen, setPetMenuOpen] = useState(false);
   const [feedFlash, setFeedFlash] = useState(0);
@@ -234,11 +237,13 @@ function Home() {
         <a className="back-button" href="#game-selection" aria-label="Go back to game choices">
           <span aria-hidden="true">←</span> Go back
         </a>
+        <div className="animals-shop-balance"><CoinBalance amount={economy.coins} /></div>
         <div className="animals-menu">
           <img className="animals-picture" src="/animal-games-meadow.webp" alt="A cheerful group of wild animals, farm animals and pets in a sunny meadow" />
           <div className="animals-buttons" aria-label="Animal Games choices">
             <a className="animals-choice" href="#animal-help">Help</a>
             <a className="animals-choice animals-start" href="#animal-play">Start</a>
+            <a className="animals-choice animals-shop-choice" href="#animal-shop">Shop</a>
           </div>
         </div>
       </section>
@@ -252,21 +257,27 @@ function Home() {
             <p>When a golden gift is next, every wrong match lowers your golden gift luck by 20%. A golden gift has three prize stars, but a red gift has one. You still earn a prize when you win!</p>
             <p>Every time you win, go to the game menu and tap <strong>Get prize</strong>. Open your gift to collect it!</p>
             <p>Your first prize is a rainbow pencil you can use in Draw a Pet.</p>
+            <p>Exchange your prize stars for coins at the game menu. Visit the shop to buy pets, a garden, and gardening tools!</p>
           </div>
           <a className="prize-action" href="#animal-play">Start</a>
         </div>
       </section>
       <AnimalGames onWin={prizes.win} matchWins={prizes.progress.matchWins} nextSpecial={prizes.progress.won % 2 === 1} />
+      <ShopScene economy={economy} buy={prizes.buy} use={prizes.use} />
+      <GardenScene economy={economy} use={prizes.use} water={prizes.water} />
       <section id="game-selection" className="game-selection" aria-label="Game selection">
         <a className="back-button" href="#home" aria-label="Go back to Games">
           <span aria-hidden="true">←</span> Go back
         </a>
         <PrizeChest progress={prizes.progress} claim={prizes.claim} />
+        <ExchangeControls economy={economy} stars={prizes.stars} exchange={prizes.exchange} />
         <div className="game-buttons" aria-label="Game choices">
           <a className="game-choice" href="#garden">Plants vs Zombies</a>
           <a className="game-choice" href="#animal-games">Animal Games</a>
           <a className="game-choice" href="#draw-a-pet">Draw a Pet</a>
+          {hasGarden(economy) && <a className="game-choice" href="#my-garden">Garden</a>}
         </div>
+        <ShopPet economy={economy} />
       </section>
       <section id="home" className="hero-stage">
         <div className="hero-copy">
@@ -302,3 +313,4 @@ function Home() {
     </main>
   );
 }
+
