@@ -1214,3 +1214,62 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .plant-growth-3, .plant-grown .plant-display::before, .plant-sparkles, .shop-pet-companion, .garden-fairy-lights { animation: none; opacity: 1; }
 }
+
+
+/* A little walking path below the plants, with room for the pet to roam. */
+.garden-pet-path {
+  --pet-size: clamp(48px, 7vw, 70px);
+  position: relative;
+  margin-top: 15px;
+  height: calc(var(--pet-size) + 20px);
+  width: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.garden-pet-walker {
+  position: absolute;
+  bottom: 4px;
+  left: 0;
+  width: var(--pet-size);
+  height: calc(var(--pet-size) + 10px);
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--pet-size) * .78);
+  line-height: 1;
+  animation: garden-pet-walk 17s linear infinite;
+  will-change: left;
+}
+.garden-pet-shadow {
+  position: absolute;
+  bottom: 3px;
+  left: 18%;
+  width: 64%;
+  height: 9px;
+  border-radius: 50%;
+  background: #507a3440;
+}
+.garden-pet-steps {
+  position: relative;
+  display: block;
+  animation: garden-pet-hop .52s ease-in-out infinite;
+  transform-origin: center bottom;
+  filter: drop-shadow(0 2px 1px #507a3420);
+}
+@keyframes garden-pet-walk {
+  0%, 5% { left: 0; }
+  37%, 42% { left: calc((100% - var(--pet-size)) * .74); }
+  53%, 60% { left: calc(100% - var(--pet-size)); }
+  83%, 87% { left: calc((100% - var(--pet-size)) * .29); }
+  100% { left: 0; }
+}
+@keyframes garden-pet-hop {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-6px) rotate(4deg); }
+}
+@media (max-width: 640px) {
+  .garden-pet-walker { animation-duration: 12s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .garden-pet-walker { animation: none; left: 30%; }
+  .garden-pet-steps { animation: none; }
+}

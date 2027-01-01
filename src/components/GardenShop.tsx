@@ -20,9 +20,18 @@ export function ExchangeControls({ economy, stars, exchange }: { economy: Econom
     {message && <div className="exchange-message" role="status">{message}</div>}
   </div>;
 }
-export function ShopPet({ economy }: { economy: Economy }) {
+export function ShopPet({ economy, inGarden = false }: { economy: Economy; inGarden?: boolean }) {
   const pet = shopItem(economy.activePet);
-  return pet ? <span className="shop-pet-companion" role="img" aria-label={pet.name}>{pet.icon}</span> : null;
+  if (!pet) return null;
+  if (inGarden) {
+    return <div className="garden-pet-path">
+      <span className="garden-pet-walker" role="img" aria-label={pet.name + " walking around the garden"}>
+        <span className="garden-pet-shadow" aria-hidden="true" />
+        <span className="garden-pet-steps" aria-hidden="true">{pet.icon}</span>
+      </span>
+    </div>;
+  }
+  return <span className="shop-pet-companion" role="img" aria-label={pet.name}>{pet.icon}</span>;
 }
 const tabs = [
   { id: "all", name: "All" }, { id: "garden", name: "Garden" }, { id: "pet", name: "Pets" },
@@ -123,7 +132,7 @@ export function GardenScene({ economy, use, water }: { economy: Economy; use: Us
             </article>;
           })}
         </div>
-        <ShopPet economy={economy} />
+        <ShopPet economy={economy} inGarden />
       </div>
       {message && <div role="status" className={"shop-message" + (messageOk ? "" : " shop-message-error")}>{message}</div>}
       <div className="garden-bag">
