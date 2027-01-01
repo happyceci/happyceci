@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { drawingPrizes, drawingPrize, isMoldTool, type PrizeTool } from "./prizeCatalog";
 
 const prizeKey = "happyceci.animal-prizes.v1";
 type PrizeProgress = { won: number; claimed: number };
-type Prize = { name: string; icon: string; special: boolean; drawingTool?: "rainbow" | "star" };
+type Prize = { name: string; icon: string; special: boolean; drawingTool?: PrizeTool };
 
 function prizeFor(index: number): Prize {
-  if (index === 0) return { name: "Rainbow pencil", icon: "🌈", special: false, drawingTool: "rainbow" };
-  if (index === 1) return { name: "Star mold", icon: "⭐", special: true, drawingTool: "star" };
   const special = index % 2 === 1;
+  const drawing = drawingPrizes[index];
+  if (drawing) return { name: drawing.name, icon: drawing.icon, special, drawingTool: drawing.tool };
   return { name: special ? "3 prize stars" : "1 prize star", icon: special ? "🌟🌟🌟" : "⭐", special };
 }
 function readProgress(): PrizeProgress {
@@ -99,17 +100,18 @@ export function PrizeChest({ progress, claim }: { progress: PrizeProgress; claim
             <span className="gift-bow" aria-hidden="true" />
             <span className="gift-lid" aria-hidden="true" />
             <span className="gift-body" aria-hidden="true" />
-            {revealed && <span className="gift-reveal" aria-hidden="true">{revealed.drawingTool === "star" ? <span className="star-mold-icon gift-star-mold" /> : revealed.icon}</span>}
+            {revealed && <span className="gift-reveal" aria-hidden="true">{revealed.drawingTool === "star" ? <span className="star-mold-icon gift-star-mold" /> : revealed.drawingTool && isMoldTool(revealed.drawingTool) ?
+                <span className="round-mold gift-round-mold" style={{ "--mold-color": drawingPrize(revealed.drawingTool).tint } as CSSProperties}>{revealed.icon}</span> : revealed.icon}</span>}
           </button>
           {revealed ? <div className="prize-result" role="status">
             <strong>{revealed.name}!</strong>
-            {revealed.drawingTool && <a className="prize-action" href="#pet-studio" onClick={() => setOpen(false)}>{revealed.drawingTool === "star" ? "Use my star mold" : "Use my new pencil"}</a>}
+            {revealed.drawingTool && <a className="prize-action" href="#pet-studio" onClick={() => setOpen(false)}>{isMoldTool(revealed.drawingTool) ? "Use my new mold" : "Use my new drawing tool"}</a>}
             {pending > 0 && <button className="prize-action" type="button" onClick={() => setRevealed(null)}>Open next prize</button>}
           </div> : <p className="prize-instruction">Tap the box to open it!</p>}
         </> : <div className="prize-empty"><span aria-hidden="true">🎁</span><p>Win an Animal Game to earn a prize!</p><a className="prize-action" href="#animal-games" onClick={() => setOpen(false)}>Play Animal Games</a></div>}
         {progress.claimed > 0 && <div className="prize-collection" aria-label="Prizes collected">
-          <span>🌈 Rainbow pencil</span>
-          {progress.claimed >= 2 && <span>⭐ Star mold</span>}
+          <strong className="prize-collection-heading">My prizes · {Math.min(progress.claimed, drawingPrizes.length)} / {drawingPrizes.length} drawing tools</strong>
+          {drawingPrizes.slice(0, progress.claimed).map((item) => <span key={item.tool}>{item.icon} {item.name}</span>)}
           {stars > 0 && <span>🌟 {stars} prize stars</span>}
         </div>}
       </div>

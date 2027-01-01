@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 
 import { removeOutsidePaper } from "./petImage";
+import { drawingPrizes, drawingPrize, isMoldTool, moldPath, type PrizeTool } from "./prizeCatalog";
 
-type Tool = "pencil" | "marker" | "eraser" | "rainbow" | "star";
+type Tool = "pencil" | "marker" | "eraser" | PrizeTool;
 type Brush = { tool: Tool; color: string };
 type Point = { x: number; y: number };
 type Gesture = { pointerId: number; brush: Brush; started: boolean; last: Point | null; distance: number };
@@ -18,10 +19,14 @@ const height = 700;
 const historyLimit = 16;
 
 function ToolShape({ brush }: { brush: Brush }) {
+  if (isMoldTool(brush.tool) && brush.tool !== "star") {
+    const prize = drawingPrize(brush.tool);
+    return <span aria-hidden="true" className="round-mold drawing-tool-shape" style={{ "--ink": brush.color, "--mold-color": prize.tint } as CSSProperties}>{prize.icon}</span>;
+  }
   return <span aria-hidden="true" className={`drawing-tool-shape tool-${brush.tool}`} style={{ "--ink": brush.color } as CSSProperties} />;
 }
 
-export function PetStudio({ onSave, hasSavedPet, rainbowUnlocked, starUnlocked }: { onSave: (pet: string) => boolean; hasSavedPet: boolean; rainbowUnlocked: boolean; starUnlocked: boolean }) {
+export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet: string) => boolean; hasSavedPet: boolean; claimedPrizes: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const initialBrush: Brush = { tool: "pencil", color: colors[0][1] };
   const [brush, setBrush] = useState<Brush>(initialBrush);
@@ -38,12 +43,12 @@ export function PetStudio({ onSave, hasSavedPet, rainbowUnlocked, starUnlocked }
   }, [hasSavedPet]);
 
   useEffect(() => {
-    if ((!rainbowUnlocked && brushRef.current.tool === "rainbow") || (!starUnlocked && brushRef.current.tool === "star")) {
+    if (drawingPrizes.some((prize) => prize.tool === brushRef.current.tool) && !drawingPrizes.slice(0, claimedPrizes).some((prize) => prize.tool === brushRef.current.tool)) {
       const next: Brush = { tool: "pencil", color: colors[0][1] };
       brushRef.current = next;
       setBrush(next);
     }
-  }, [rainbowUnlocked, starUnlocked]);
+  }, [claimedPrizes]);
 
   function selectBrush(next: Brush) {
     brushRef.current = next;
@@ -63,7 +68,7 @@ export function PetStudio({ onSave, hasSavedPet, rainbowUnlocked, starUnlocked }
   }
 
   function paint(ctx: CanvasRenderingContext2D, b: Brush, from: Point | null, to: Point, distance: number) {
-    if (b.tool === "star") {
+    if (isMoldTool(b.tool)) {
       const radius = 54;
       const x = Math.min(width - radius - 3, Math.max(radius + 3, to.x));
       const y = Math.min(height - radius - 3, Math.max(radius + 3, to.y));
@@ -72,19 +77,35 @@ export function PetStudio({ onSave, hasSavedPet, rainbowUnlocked, starUnlocked }
       ctx.strokeStyle = b.color;
       ctx.lineWidth = 5;
       ctx.lineJoin = "round";
-      ctx.beginPath();
-      for (let i = 0; i < 10; i++) {
-        const angle = -Math.PI / 2 + i * Math.PI / 5;
-        const r = i % 2 === 0 ? radius : radius * 0.382;
-        const px = x + Math.cos(angle) * r, py = y + Math.sin(angle) * r;
-        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.stroke();
+      ctx.translate(x - radius, y - radius);
+      ctx.scale(radius / 50, radius / 50);
+      ctx.stroke(new Path2D(moldPath(b.tool)));
       ctx.restore();
       return distance;
     }
-    const size = b.tool === "eraser" ? 42 : b.tool === "marker" ? 18 : b.tool === "rainbow" ? 8 : 5;
+    if (b.tool === "confetti") {
+      const start = from ?? to;
+      const length = from ? Math.hypot(to.x - from.x, to.y - from.y) : 0;
+      const palette = ["#f05b82", "#e7a827", "#4fc0c4", "#7752cc", "#65ae4a", "#ed7938"];
+      ctx.save();
+      ctx.globalCompositeOperation = "source-over";
+      const gap = 13;
+      const first = from ? Math.ceil(distance / gap) * gap - distance : 0;
+      for (let offset = first; offset <= length; offset += gap) {
+        const t = length ? offset / length : 0;
+        const n = Math.floor((distance + offset) / gap);
+        const x = start.x + (to.x - start.x) * t + Math.sin(n * 2.4) * 7;
+        const y = start.y + (to.y - start.y) * t + Math.cos(n * 2.4) * 7;
+        ctx.fillStyle = palette[n % palette.length];
+        ctx.beginPath();
+        if (n % 2 === 0) { ctx.arc(x, y, 4.2, 0, Math.PI * 2); }
+        else { ctx.moveTo(x, y - 5); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 5, y); ctx.closePath(); }
+        ctx.fill();
+      }
+      ctx.restore();
+      return distance + (from ? length : gap);
+    }
+    const size = b.tool === "eraser" ? 42 : b.tool === "marker" ? 18 : b.tool === "glow" ? 11 : b.tool === "rainbow" ? 8 : 5;
     ctx.save();
     ctx.globalCompositeOperation = b.tool === "eraser" ? "destination-out" : "source-over";
     const length = from ? Math.hypot(to.x - from.x, to.y - from.y) : 12;
@@ -100,6 +121,7 @@ export function PetStudio({ onSave, hasSavedPet, rainbowUnlocked, starUnlocked }
     }
     ctx.strokeStyle = ink;
     ctx.fillStyle = ink;
+    if (b.tool === "glow") { ctx.shadowColor = b.color; ctx.shadowBlur = 16; }
     ctx.lineWidth = size;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -130,7 +152,7 @@ export function PetStudio({ onSave, hasSavedPet, rainbowUnlocked, starUnlocked }
       setStatus("");
     }
     g.distance = paint(ctx, g.brush, g.last, point, g.distance);
-    if (g.brush.tool === "rainbow") rainbowDistance.current = g.distance;
+    if (g.brush.tool === "rainbow" || g.brush.tool === "confetti") rainbowDistance.current = g.distance;
     g.last = point;
   }
 
@@ -142,7 +164,7 @@ export function PetStudio({ onSave, hasSavedPet, rainbowUnlocked, starUnlocked }
     gesture.current = g;
     event.currentTarget.setPointerCapture(event.pointerId);
     setGhost({ x: event.clientX, y: event.clientY, brush: selected });
-    if (selected.tool !== "star") extend(event.clientX, event.clientY, g);
+    if (!isMoldTool(selected.tool)) extend(event.clientX, event.clientY, g);
   }
 
   function onToolDown(event: ReactPointerEvent<HTMLButtonElement>, next: Brush) {
@@ -157,7 +179,7 @@ export function PetStudio({ onSave, hasSavedPet, rainbowUnlocked, starUnlocked }
     const g = gesture.current;
     if (g && event.pointerId === g.pointerId) {
       setGhost({ x: event.clientX, y: event.clientY, brush: g.brush });
-      if (g.brush.tool !== "star") extend(event.clientX, event.clientY, g);
+      if (!isMoldTool(g.brush.tool)) extend(event.clientX, event.clientY, g);
     } else if (!g && event.currentTarget === canvas.current && event.pointerType !== "touch") {
       setGhost({ x: event.clientX, y: event.clientY, brush: brushRef.current });
     }
@@ -231,7 +253,7 @@ export function PetStudio({ onSave, hasSavedPet, rainbowUnlocked, starUnlocked }
   }
 
   function colorBrush(color: string): Brush {
-    return { tool: brushRef.current.tool === "star" ? "star" : "pencil", color };
+    return { tool: isMoldTool(brushRef.current.tool) || brushRef.current.tool === "glow" ? brushRef.current.tool : "pencil", color };
   }
 
   function toolButton(label: string, next: Brush) {
@@ -281,7 +303,7 @@ export function PetStudio({ onSave, hasSavedPet, rainbowUnlocked, starUnlocked }
                 type="button"
                 aria-label={`${name} pencil`}
                 title={`${name} pencil`}
-                aria-pressed={(brush.tool === "pencil" || brush.tool === "star") && brush.color === color}
+                aria-pressed={(brush.tool === "pencil" || brush.tool === "glow" || isMoldTool(brush.tool)) && brush.color === color}
                 onClick={() => selectBrush(colorBrush(color))}
                 onPointerDown={(event) => onToolDown(event, colorBrush(color))}
                 onPointerMove={onMove}
@@ -293,11 +315,10 @@ export function PetStudio({ onSave, hasSavedPet, rainbowUnlocked, starUnlocked }
               </button>
             ))}
           </div>
-          {(rainbowUnlocked || starUnlocked) && <div className="studio-reward-tools" aria-label="Prize tools">
-            {rainbowUnlocked && toolButton("Rainbow pencil", { tool: "rainbow", color: "#e63d43" })}
-            {starUnlocked && toolButton("Star mold", { tool: "star", color: brush.color })}
+          {claimedPrizes > 0 && <div className="studio-reward-tools" aria-label="Prize tools">
+            {drawingPrizes.slice(0, claimedPrizes).map((item) => toolButton(item.name, { tool: item.tool, color: item.tool === "rainbow" ? "#e63d43" : item.tool === "confetti" ? "#ed5792" : brush.color }))}
           </div>}
-          <p className="studio-hint">{brush.tool === "star" ? "Pick a color, then tap the paper or drag the mold to draw a star. Choose Pencil to draw freely." : "Pick a tool or drag it onto the paper."}</p>
+          <p className="studio-hint">{isMoldTool(brush.tool) ? "Pick a color, then tap the paper or drag the mold to draw the shape. Choose Pencil to draw freely." : "Pick a tool or drag it onto the paper."}</p>
         </div>
         <div className="studio-workspace">
           <div className="studio-paper">

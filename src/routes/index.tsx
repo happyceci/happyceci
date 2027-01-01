@@ -9,7 +9,7 @@ const legacyPetStorageKey = "happyceci.saved-pet.v1";
 const petHelpSteps = [
   "Tap Create now to open your drawing desk.",
   "Pick up a pencil, marker, or colored pencil. Draw your pet on the paper with your mouse or finger.",
-  "If you have won a star mold, select it, pick a color, and tap the paper to draw a perfect star.",
+  "If you have won a shape mold, select it, pick a color, and tap the paper to draw a perfect shape.",
   "Use the eraser, Undo, or Clear paper if you make a mistake.",
   "When your pet is ready, tap Save my pet. Your pet will follow you around the website, and sometimes it will move.",
   "Tap your pet and choose Feed pet. A green plus one will appear above its head for three seconds.",
@@ -229,7 +229,7 @@ function Home() {
           <a className="pet-help-create" href="#pet-studio" onClick={stopPetHelp}>Create now</a>
         </div>
       </section>
-      <PetStudio onSave={savePet} hasSavedPet={savedPet !== null} rainbowUnlocked={prizes.progress.claimed >= 1} starUnlocked={prizes.progress.claimed >= 2} />
+      <PetStudio onSave={savePet} hasSavedPet={savedPet !== null} claimedPrizes={prizes.progress.claimed} />
       <section id="animal-games" className="animals-stage" aria-label="Animal Games">
         <a className="back-button" href="#game-selection" aria-label="Go back to game choices">
           <span aria-hidden="true">←</span> Go back

@@ -1000,3 +1000,34 @@ body {
 @media (max-width: 720px) {
   .studio-reward-tools .tool-star { width: 43px; height: 43px; margin: 0; }
 }
+/* Growing prize collection: more victories unlock more round shape molds. */
+.prize-collection-heading { flex-basis: 100%; font-size: .95rem; color: #7c4166; }
+.prize-collection > span { border-radius: 9px; background: #f5eaf3; padding: 5px 8px; }
+.round-mold {
+  position: relative; display: inline-grid; place-items: center; flex: none;
+  width: 55px; height: 55px; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--mold-color, #d2b2ef) 65%, #62438d);
+  background: radial-gradient(circle at 35% 30%, #fff 0%, var(--mold-color, #d2b2ef) 60%, color-mix(in srgb, var(--mold-color, #d2b2ef) 78%, #82539d));
+  color: var(--ink, #694889); font-size: 33px; font-weight: 700; line-height: 1;
+  box-shadow: inset 0 2px 4px #fff8, inset 0 -3px 5px #70469f40, 0 3px 5px #6e429b33;
+}
+.gift-round-mold { width: 80px; height: 80px; font-size: 49px; vertical-align: middle; }
+.studio-reward-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; justify-content: initial; gap: 4px; }
+.studio-reward-tools .studio-tool { min-width: 0; padding: 5px 1px; text-align: center; font-size: .64rem; gap: 5px; }
+.studio-reward-tools .round-mold, .studio-reward-tools .tool-star { width: 44px; height: 44px; margin: 6px 0; font-size: 28px; }
+.studio-reward-tools .tool-rainbow { height: 56px; }
+.studio-moving-tool .round-mold { width: var(--mold-preview-size, 110px); height: var(--mold-preview-size, 110px); transform: translate(-50%, -50%); margin: 0; font-size: calc(var(--mold-preview-size, 110px) * .6); opacity: .78; filter: none; }
+@media (max-width: 720px) {
+  .studio-reward-tools { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .studio-reward-tools .studio-tool { font-size: .59rem; }
+  .studio-reward-tools .round-mold, .studio-reward-tools .tool-star { width: 38px; height: 38px; margin: 2px 0; font-size: 23px; }
+  .studio-reward-tools .tool-rainbow { height: 42px; }
+}
+@media (max-width: 390px) {
+  .studio-reward-tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.tool-confetti, .tool-glow { width: 20px; height: 56px; border-radius: 5px 5px 1px 1px; clip-path: polygon(0 0,100% 0,100% 78%,66% 100%,34% 100%,0 78%); }
+.tool-confetti { background: radial-gradient(circle at 30% 15%,#f05b82 0 3px,transparent 4px),radial-gradient(circle at 75% 27%,#f5aa2b 0 3px,transparent 4px),radial-gradient(circle at 40% 47%,#62c9bf 0 4px,transparent 5px),radial-gradient(circle at 72% 62%,#7752cc 0 3px,transparent 4px),linear-gradient(#fff2c7 0 78%,#ed5792 78%); border: 1px solid #b47b68; }
+.tool-glow { background: linear-gradient(90deg,#ffffff66,transparent,#fff6),linear-gradient(#393c57 0 12%,#a8f09d 12% 72%,#393c57 72% 80%,var(--ink) 80%); box-shadow: 0 0 9px #83e67e; }
+.studio-moving-tool .tool-confetti, .studio-moving-tool .tool-glow { width: 25px; }
+@media (max-width: 720px) { .studio-reward-tools .tool-confetti, .studio-reward-tools .tool-glow { height: 42px; width: 15px; } }
