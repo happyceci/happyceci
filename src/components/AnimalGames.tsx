@@ -86,7 +86,7 @@ export function PrizeChest({ progress, claim }: { progress: PrizeProgress; claim
   return <>
     <button ref={trigger} type="button" className="get-prize-button" onClick={() => { setRevealed(null); setOpen(true); }}>
       <span aria-hidden="true">🎁</span> Get prize
-      {pending > 0 && <span className="prize-count" aria-label={`${pending} prizes waiting`}>{pending}</span>}
+      {pending > 0 && <span className="prize-count" aria-label={`${pending} ${pending === 1 ? "prize" : "prizes"} waiting`}>{pending}</span>}
     </button>
     {open && <div className="prize-shade" onClick={dismiss}>
       <div ref={dialog} className="prize-dialog" role="dialog" aria-modal="true" aria-labelledby="prize-title" onClick={(event) => event.stopPropagation()}>
@@ -112,7 +112,7 @@ export function PrizeChest({ progress, claim }: { progress: PrizeProgress; claim
         {progress.claimed > 0 && <div className="prize-collection" aria-label="Prizes collected">
           <strong className="prize-collection-heading">My prizes · {Math.min(progress.claimed, drawingPrizes.length)} / {drawingPrizes.length} drawing tools</strong>
           {drawingPrizes.slice(0, progress.claimed).map((item) => <span key={item.tool}>{item.icon} {item.name}</span>)}
-          {stars > 0 && <span>🌟 {stars} prize stars</span>}
+          {stars > 0 && <span>🌟 {stars} prize {stars === 1 ? "star" : "stars"}</span>}
         </div>}
       </div>
     </div>}
