@@ -1,0 +1,268 @@
+import { useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+
+type Tool = "pencil" | "marker" | "eraser";
+type Brush = { tool: Tool; color: string };
+type Point = { x: number; y: number };
+type Gesture = { pointerId: number; brush: Brush; started: boolean; last: Point | null };
+type Ghost = { x: number; y: number; brush: Brush };
+const colors = [
+  ["Black", "#26232c"], ["Red", "#e63d43"], ["Orange", "#f58a26"],
+  ["Yellow", "#e9be24"], ["Green", "#48a750"], ["Blue", "#3689e9"],
+  ["Purple", "#9555c9"], ["Pink", "#f065a6"], ["Brown", "#855337"],
+  ["Light blue", "#78cbef"], ["Light green", "#a6ce53"], ["Gray", "#8f939e"],
+] as const;
+const width = 1000;
+const height = 700;
+const historyLimit = 16;
+
+function ToolShape({ brush }: { brush: Brush }) {
+  return <span aria-hidden="true" className={`drawing-tool-shape tool-${brush.tool}`} style={{ "--ink": brush.color } as CSSProperties} />;
+}
+
+export function PetStudio({ onSave }: { onSave: (pet: string) => boolean }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const initialBrush: Brush = { tool: "pencil", color: colors[0][1] };
+  const [brush, setBrush] = useState<Brush>(initialBrush);
+  const brushRef = useRef<Brush>(initialBrush);
+  const gesture = useRef<Gesture | null>(null);
+  const history = useRef<ImageData[]>([]);
+  const [undoCount, setUndoCount] = useState(0);
+  const [ghost, setGhost] = useState<Ghost | null>(null);
+  const [status, setStatus] = useState("");
+
+  function selectBrush(next: Brush) {
+    brushRef.current = next;
+    setBrush(next);
+  }
+
+  function pointOnPaper(x: number, y: number): Point | null {
+    const rect = canvas.current?.getBoundingClientRect();
+    if (!rect || !rect.width || !rect.height || x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return null;
+    return { x: (x - rect.left) * width / rect.width, y: (y - rect.top) * height / rect.height };
+  }
+
+  function remember(ctx: CanvasRenderingContext2D) {
+    history.current.push(ctx.getImageData(0, 0, width, height));
+    if (history.current.length > historyLimit) history.current.shift();
+    setUndoCount(history.current.length);
+  }
+
+  function paint(ctx: CanvasRenderingContext2D, b: Brush, from: Point | null, to: Point) {
+    const size = b.tool === "eraser" ? 42 : b.tool === "marker" ? 18 : 5;
+    ctx.save();
+    ctx.globalCompositeOperation = b.tool === "eraser" ? "destination-out" : "source-over";
+    ctx.strokeStyle = b.color;
+    ctx.fillStyle = b.color;
+    ctx.lineWidth = size;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    if (from) {
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+    } else {
+      ctx.arc(to.x, to.y, size / 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function extend(x: number, y: number, g: Gesture) {
+    const point = pointOnPaper(x, y);
+    if (!point) {
+      g.last = null;
+      return;
+    }
+    const ctx = canvas.current?.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+    if (!g.started) {
+      remember(ctx);
+      g.started = true;
+      setStatus("");
+    }
+    paint(ctx, g.brush, g.last, point);
+    g.last = point;
+  }
+
+  function onPaperDown(event: ReactPointerEvent<HTMLCanvasElement>) {
+    if (gesture.current || event.button !== 0) return;
+    event.preventDefault();
+    const selected = brushRef.current;
+    const g: Gesture = { pointerId: event.pointerId, brush: selected, started: false, last: null };
+    gesture.current = g;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setGhost({ x: event.clientX, y: event.clientY, brush: selected });
+    extend(event.clientX, event.clientY, g);
+  }
+
+  function onToolDown(event: ReactPointerEvent<HTMLButtonElement>, next: Brush) {
+    if (gesture.current || event.button !== 0) return;
+    selectBrush(next);
+    gesture.current = { pointerId: event.pointerId, brush: next, started: false, last: null };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setGhost({ x: event.clientX, y: event.clientY, brush: next });
+  }
+
+  function onMove(event: ReactPointerEvent<HTMLElement>) {
+    const g = gesture.current;
+    if (g && event.pointerId === g.pointerId) {
+      setGhost({ x: event.clientX, y: event.clientY, brush: g.brush });
+      extend(event.clientX, event.clientY, g);
+    } else if (!g && event.currentTarget === canvas.current && event.pointerType !== "touch") {
+      setGhost({ x: event.clientX, y: event.clientY, brush: brushRef.current });
+    }
+  }
+
+  function onEnd(event: ReactPointerEvent<HTMLElement>) {
+    const g = gesture.current;
+    if (!g || event.pointerId !== g.pointerId) return;
+    if (event.type === "pointerup") extend(event.clientX, event.clientY, g);
+    gesture.current = null;
+    setGhost(null);
+  }
+
+  function undo() {
+    if (gesture.current) return;
+    const ctx = canvas.current?.getContext("2d");
+    const previous = history.current.pop();
+    if (!ctx || !previous) return;
+    ctx.putImageData(previous, 0, 0);
+    setUndoCount(history.current.length);
+    setStatus("");
+  }
+
+  function clearPaper() {
+    if (gesture.current) return;
+    const ctx = canvas.current?.getContext("2d");
+    if (!ctx) return;
+    remember(ctx);
+    ctx.clearRect(0, 0, width, height);
+    setStatus("");
+  }
+
+  function savePet() {
+    const paper = canvas.current;
+    const ctx = paper?.getContext("2d");
+    if (!paper || !ctx || gesture.current) return;
+    const { data } = ctx.getImageData(0, 0, width, height);
+    let left = width, right = -1, top = height, bottom = -1;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        if (data[(y * width + x) * 4 + 3] > 8) {
+          left = Math.min(left, x); right = Math.max(right, x);
+          top = Math.min(top, y); bottom = Math.max(bottom, y);
+        }
+      }
+    }
+    if (right < left) {
+      setStatus("Draw your pet first!");
+      return;
+    }
+    left = Math.max(0, left - 16); top = Math.max(0, top - 16);
+    right = Math.min(width - 1, right + 16); bottom = Math.min(height - 1, bottom + 16);
+    const cropWidth = right - left + 1, cropHeight = bottom - top + 1;
+    const scale = Math.min(1, 400 / Math.max(cropWidth, cropHeight));
+    const pet = document.createElement("canvas");
+    pet.width = Math.max(1, Math.round(cropWidth * scale));
+    pet.height = Math.max(1, Math.round(cropHeight * scale));
+    const petContext = pet.getContext("2d");
+    if (!petContext) return;
+    petContext.drawImage(paper, left, top, cropWidth, cropHeight, 0, 0, pet.width, pet.height);
+    const saved = onSave(pet.toDataURL("image/png"));
+    setStatus(saved ? "Your pet is saved! Look for it on every page." : "Your pet is here, but this browser could not save it for next time.");
+  }
+
+  function toolButton(label: string, next: Brush) {
+    const selected = brush.tool === next.tool && (next.tool === "eraser" || brush.color === next.color);
+    return (
+      <button
+        key={label}
+        className="studio-tool"
+        title={label}
+        aria-label={label}
+        aria-pressed={selected}
+        type="button"
+        onClick={() => selectBrush(next)}
+        onPointerDown={(event) => onToolDown(event, next)}
+        onPointerMove={onMove}
+        onPointerUp={onEnd}
+        onPointerCancel={onEnd}
+        onLostPointerCapture={onEnd}
+      >
+        <ToolShape brush={next} />
+        <span>{label}</span>
+      </button>
+    );
+  }
+
+  return (
+    <section id="pet-studio" className="studio-stage" aria-label="Draw your own pet">
+      <header className="studio-header">
+        <a className="back-button" href="#draw-a-pet" aria-label="Go back to Draw a Pet">
+          <span aria-hidden="true">←</span> Go back
+        </a>
+        <h1>Draw your pet</h1>
+      </header>
+      <div className="studio-desk">
+        <div className="studio-supplies" aria-label="Drawing tools">
+          <div className="studio-tools">
+            {toolButton("Pencil", { tool: "pencil", color: colors[0][1] })}
+            {toolButton("Marker", { tool: "marker", color: brush.color })}
+            {toolButton("Eraser", { tool: "eraser", color: colors[0][1] })}
+          </div>
+          <h2>Color pencils</h2>
+          <div className="studio-colors">
+            {colors.map(([name, color]) => (
+              <button
+                key={name}
+                className="studio-color"
+                type="button"
+                aria-label={`${name} pencil`}
+                title={`${name} pencil`}
+                aria-pressed={brush.tool === "pencil" && brush.color === color}
+                onClick={() => selectBrush({ tool: "pencil", color })}
+                onPointerDown={(event) => onToolDown(event, { tool: "pencil", color })}
+                onPointerMove={onMove}
+                onPointerUp={onEnd}
+                onPointerCancel={onEnd}
+                onLostPointerCapture={onEnd}
+              >
+                <ToolShape brush={{ tool: "pencil", color }} />
+              </button>
+            ))}
+          </div>
+          <p className="studio-hint">Pick a tool or drag it onto the paper.</p>
+        </div>
+        <div className="studio-workspace">
+          <div className="studio-paper">
+            <canvas
+              ref={canvas}
+              width={width}
+              height={height}
+              aria-label="Blank drawing paper"
+              onPointerDown={onPaperDown}
+              onPointerMove={onMove}
+              onPointerUp={onEnd}
+              onPointerCancel={onEnd}
+              onLostPointerCapture={onEnd}
+              onPointerLeave={() => { if (!gesture.current) setGhost(null); }}
+              onContextMenu={(event) => event.preventDefault()}
+            />
+          </div>
+          <div className="studio-actions">
+            <button className="studio-action" type="button" onClick={undo} disabled={!undoCount}>Undo</button>
+            <button className="studio-action" type="button" onClick={clearPaper}>Clear paper</button>
+            <button className="studio-action studio-save" type="button" onClick={savePet}>Save my pet</button>
+          </div>
+          <p className="studio-status" role="status" aria-live="polite">{status}</p>
+        </div>
+      </div>
+      {ghost && (
+        <div className="studio-moving-tool" aria-hidden="true" style={{ left: ghost.x, top: ghost.y }}>
+          <ToolShape brush={ghost.brush} />
+        </div>
+      )}
+    </section>
+  );
+}

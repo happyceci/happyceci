@@ -1,4 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { PetStudio } from "../components/PetStudio";
+
+const petStorageKey = "happyceci.saved-pet.v1";
 
 export const Route = createFileRoute("/")({
   component: Home,
@@ -6,6 +10,27 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
+  const [savedPet, setSavedPet] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const pet = localStorage.getItem(petStorageKey);
+      if (pet?.startsWith("data:image/png;base64,")) setSavedPet(pet);
+    } catch {
+      // The app still works if the browser blocks local storage.
+    }
+  }, []);
+
+  function savePet(pet: string) {
+    setSavedPet(pet);
+    try {
+      localStorage.setItem(petStorageKey, pet);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   return (
     <main className="home-page">
       <section id="garden" className="garden-stage" aria-label="Graveyard with a gravestone">
@@ -38,9 +63,10 @@ function Home() {
         </a>
         <div className="pet-buttons" aria-label="Draw a Pet choices">
           <button className="pet-choice" type="button">Help</button>
-          <button className="pet-choice" type="button">Create now</button>
+          <a className="pet-choice" href="#pet-studio">Create now</a>
         </div>
       </section>
+      <PetStudio onSave={savePet} />
       <section id="animal-games" className="animals-stage" aria-label="Animal Games">
         <a className="back-button" href="#game-selection" aria-label="Go back to game choices">
           <span aria-hidden="true">←</span> Go back
@@ -72,6 +98,12 @@ function Home() {
           </a>
         </div>
       </section>
+      {savedPet && (
+        <aside className="saved-pet" aria-label="Your pet companion">
+          <img src={savedPet} alt="Your saved pet drawing" />
+          <span>My pet</span>
+        </aside>
+      )}
     </main>
   );
 }
