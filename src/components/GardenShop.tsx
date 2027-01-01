@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { catalog, hasGarden, hasBloom, shopItem, purchaseBlock, repeatable, MAX_COINS, STAR_VALUE, MATURE, PET_MATURE, petInfo, salePrice, availableFood, type ShopItem, type Economy, type ActionResult } from "./shopEconomy";
+import { catalog, hasGarden, hasBloom, shopItem, purchaseBlock, repeatable, MAX_COINS, STAR_VALUE, MATURE, PET_MATURE, petInfo, salePrice, availableFood, isHungry, type ShopItem, type Economy, type ActionResult } from "./shopEconomy";
 
 type Buy = (id: string) => ActionResult;
 type Use = (id: string, target?: number) => ActionResult;
@@ -24,20 +24,49 @@ export function ShopPet({ economy }: { economy: Economy }) {
   const pet = petInfo(economy, economy.activePet);
   return pet && !economy.companionPet ? <span className="shop-pet-companion" role="img" aria-label={pet.name}>{pet.icon}</span> : null;
 }
-export function GardenFollower({ economy, hasDrawing, clear }: { economy: Economy; hasDrawing: boolean; clear: () => ActionResult }) {
+function useHungerClock(enabled: boolean) {
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    const update = () => setNow(Date.now());
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [enabled]);
+  return now;
+}
+function petLabel(e: Economy, pet: NonNullable<ReturnType<typeof petInfo>>) {
+  const siblings = e.animals.filter(a => a.kind === pet.animalKind);
+  return siblings.length > 1 ? pet.name + " #" + (siblings.findIndex(a => a.id === pet.id) + 1) : pet.name;
+}
+export function GardenFollower({ economy, hasDrawing, clear, snack }: { economy: Economy; hasDrawing: boolean; clear: () => ActionResult; snack: (id: string) => ActionResult }) {
   const pet = petInfo(economy, economy.companionPet);
   const [open, setOpen] = useState(false);
+  const [flash, setFlash] = useState(0);
+  const now = useHungerClock(!!pet);
+  useEffect(() => {
+    if (!flash) return;
+    const timer = window.setTimeout(() => setFlash(0), 3000);
+    return () => window.clearTimeout(timer);
+  }, [flash]);
   useEffect(() => {
     const close = () => setOpen(false);
     window.addEventListener("hashchange", close);
     return () => window.removeEventListener("hashchange", close);
   }, []);
-  if (!pet?.grown) return null;
-  return <aside className="saved-pet garden-following-pet" aria-label="Your grown animal companion">
+  if (!pet) return null;
+  const hungry = isHungry(pet, now);
+  function feedNow() {
+    if (pet && snack(pet.id).ok) { setFlash(n => n + 1); setOpen(false); }
+  }
+  return <aside className="saved-pet garden-following-pet" aria-label="Your animal companion">
+    {hungry && <button type="button" className="pet-hunger-bubble" aria-label={"Feed " + pet.name + " a strawberry"} onClick={feedNow}>🍓</button>}
+    {flash > 0 && <span key={flash} className="pet-feed-feedback" role="status" aria-label="Pet fed">+1</span>}
     <button type="button" className="saved-pet-toggle garden-following-toggle" aria-label={"My pet: " + pet.name} aria-expanded={open} onClick={() => setOpen(!open)}>
       <span role="img" aria-label={pet.name}>{pet.icon}</span>
     </button>
     {open && <div className="saved-pet-actions garden-following-actions">
+      {hungry ? <button type="button" className="care-feed-button" onClick={feedNow}>🍓 Feed pet</button> : <span className="pet-full-label">Pet is full!</span>}
       <a className="shop-use" href="#my-garden" onClick={() => setOpen(false)}>Visit garden</a>
       <button className="shop-use" type="button" onClick={() => { clear(); setOpen(false); }}>{hasDrawing ? "Use my drawn pet" : "Return to garden"}</button>
     </div>}
@@ -82,17 +111,20 @@ export function ShopScene({ economy, buy, use }: { economy: Economy; buy: Buy; u
       {catalog.filter(i => inTab(i, tab)).map(item => {
         const owned = economy.owned[item.id] || 0;
         const blocked = purchaseBlock(economy, item);
-        const active = activeItem(economy, item);
-        return <article key={item.id} className={"shop-card rarity-" + item.rarity.toLowerCase()}>
+        const newest = item.kind === "pet" ? economy.animals.filter(p => p.kind === item.id).at(-1) : undefined;
+        const active = item.kind === "pet" ? !!newest && economy.companionPet === newest.id : activeItem(economy, item);
+        const unaffordable = economy.coins < item.price;
+        return <article key={item.id} className={"shop-card rarity-" + item.rarity.toLowerCase() + (unaffordable && (!owned || repeatable(item)) ? " shop-card-unaffordable" : "")}>
           <span className="rarity-tag">{item.rarity}</span>
           <ShopIcon item={item} />
           <h2>{item.name}</h2>
           <p>{item.description}</p>
           <div className="shop-price"><span aria-hidden="true">{coin}</span> {item.price}</div>
-          {owned > 0 && repeatable(item) && <span className="shop-stock">In bag: {owned}</span>}
+          {owned > 0 && repeatable(item) && <span className="shop-stock">{item.kind === "pet" ? "Owned: " : "In bag: "}{owned}</span>}
           {(!owned || repeatable(item)) && <button className="shop-buy" type="button" disabled={!!blocked} onClick={() => show(buy(item.id))} aria-label={"Buy " + item.name + " for " + item.price + " coins"}>{blocked || "Buy"}</button>}
           {owned > 0 && item.kind === "garden" && <a className="shop-use" href="#my-garden">Visit garden</a>}
-          {owned > 0 && ["pet", "can", "decor"].includes(item.kind) && <button type="button" className="shop-use" disabled={active} onClick={() => show(use(item.id))}>{active ? "Using" : item.kind === "pet" ? "Choose pet" : "Use"}</button>}
+          {owned > 0 && ["pet", "can", "decor"].includes(item.kind) && <button type="button" className="shop-use" disabled={active} onClick={() => show(use(item.id))}>{active ? (item.kind === "pet" ? "Following you" : "Using") : item.kind === "pet" ? "Use as pet" : "Use"}</button>}
+          {owned > 0 && item.kind === "pet" && hasGarden(economy) && <a className="shop-use" href="#my-garden">Visit animals</a>}
           {owned > 0 && ["plant", "pot", "supply", "tool"].includes(item.kind) && <a className="shop-use" href="#my-garden">Use in garden</a>}
         </article>;
       })}
@@ -102,12 +134,14 @@ export function ShopScene({ economy, buy, use }: { economy: Economy; buy: Buy; u
 type GardenActions = {
   economy: Economy; use: Use; water: (id: number) => ActionResult;
   sell: (id: number) => ActionResult; harvest: (id: number) => ActionResult;
-  feed: (id: string, food: string) => ActionResult; choose: (id: string) => ActionResult;
+  feed: (id: string, food: string) => ActionResult; choose: (id: string) => ActionResult; snack: (id: string) => ActionResult;
 };
-export function GardenScene({ economy, use, water, sell, harvest, feed, choose }: GardenActions) {
+export function GardenScene({ economy, use, water, sell, harvest, feed, choose, snack }: GardenActions) {
   const [selected, setSelected] = useState<number | null>(null);
   const [selectedAnimal, setSelectedAnimal] = useState<string | null>(null);
   const [feedFlash, setFeedFlash] = useState(0);
+  const [fedAnimal, setFedAnimal] = useState<string | null>(null);
+  const now = useHungerClock(economy.animals.length > 0);
   useEffect(() => {
     if (!feedFlash) return;
     const timeout = window.setTimeout(() => setFeedFlash(0), 3000);
@@ -119,11 +153,15 @@ export function GardenScene({ economy, use, water, sell, harvest, feed, choose }
   const [waterCount, setWaterCount] = useState(0);
   const current = economy.plants.find(p => p.id === selected) ?? economy.plants[0];
   const decor = shopItem(economy.activeDecor);
-  const pets = catalog.filter(item => item.kind === "pet" && economy.owned[item.id]).map(item => petInfo(economy, item.id)!);
+  const pets = economy.animals.map(p => petInfo(economy, p.id)!);
   const animal = petInfo(economy, selectedAnimal);
   const foods = catalog.filter(item => item.food && availableFood(economy, item.id) > 0);
   const bag = catalog.filter(item => economy.owned[item.id] && ["plant", "pot", "supply", "tool", "can", "decor"].includes(item.kind));
   function show(result: ActionResult) { setMessage(result.message); setMessageOk(result.ok); }
+  function feedSnackNow(id: string) {
+    const result = snack(id); show(result);
+    if (result.ok) { setFedAnimal(id); setFeedFlash(i => i + 1); }
+  }
   return <section id="my-garden" className="my-garden-stage" aria-label="My garden">
     <div className="shop-top">
       <a className="back-button" href="#game-selection">← Go back</a>
@@ -167,25 +205,29 @@ export function GardenScene({ economy, use, water, sell, harvest, feed, choose }
         </div>
         {economy.plants.length === 0 && <p className="garden-empty">Your garden has room for new plants!</p>}
         {pets.length > 0 && <div className="garden-pet-path garden-animal-path" style={{ "--lanes": Math.ceil(pets.length / 3) } as CSSProperties} aria-label="Animals in your garden">
-          {pets.map((pet, index) => <button key={pet.id} type="button" aria-label={"Select " + pet.name} aria-pressed={selectedAnimal === pet.id}
+          {pets.map((pet, index) => <div key={pet.id}
             className={"garden-pet-walker garden-animal-walker" + (selectedAnimal === pet.id ? " animal-selected" : "")}
-            style={{ "--lane": Math.floor(index / 3), "--delay": "-" + index * 5.6 + "s", "--grown-scale": pet.grown ? 1.35 : 0.84 + pet.growth * 0.14 } as CSSProperties}
-            onClick={() => { setSelectedAnimal(selectedAnimal === pet.id ? null : pet.id); setSelected(null); setFeedFlash(0); }}>
-            <span className="garden-pet-shadow" aria-hidden="true" />
-            <span className="garden-pet-steps" aria-hidden="true"><span className="garden-animal-body">{pet.icon}</span></span>
-            {selectedAnimal === pet.id && feedFlash > 0 && <span key={feedFlash} className="garden-animal-plus" aria-hidden="true">+1</span>}
-          </button>)}
+            style={{ "--lane": Math.floor(index / 3), "--delay": "-" + index * 5.6 + "s", "--grown-scale": pet.grown ? 1.35 : 0.84 + pet.growth * 0.14 } as CSSProperties}>
+            <button className="garden-animal-tap" type="button" aria-label={"Select " + petLabel(economy, pet)} aria-pressed={selectedAnimal === pet.id}
+              onClick={() => { setSelectedAnimal(selectedAnimal === pet.id ? null : pet.id); setSelected(null); }}>
+              <span className="garden-pet-shadow" aria-hidden="true" />
+              <span className="garden-pet-steps" aria-hidden="true"><span className="garden-animal-body">{pet.icon}</span></span>
+            </button>
+            {isHungry(pet, now) && <button className="garden-hunger-bubble" type="button" aria-label={"Feed " + petLabel(economy, pet) + " a strawberry"} onClick={() => feedSnackNow(pet.id)}>🍓</button>}
+            {fedAnimal === pet.id && feedFlash > 0 && <span key={feedFlash} className="garden-animal-plus" aria-hidden="true">+1</span>}
+          </div>)}
         </div>}
         {animal && <div className="garden-animal-care">
           <div className="garden-care-header"><span className="care-animal-icon" aria-hidden="true">{animal.icon}</span><div>
-            <h2>{animal.name}</h2>
+            <h2>{petLabel(economy, animal)}</h2>
             <div className="care-growth">{animal.grown ? "✨ Fully grown!" : "Growth: " + animal.growth + " / " + PET_MATURE}</div>
           </div><button className="care-close" type="button" aria-label="Close animal controls" onClick={() => setSelectedAnimal(null)}>×</button></div>
           <div className="care-feed">
-            {foods.length ? foods.map(food => <button key={food.id} className="care-feed-button" type="button" onClick={() => { const result = feed(animal.id, food.id); show(result); if (result.ok) setFeedFlash(i => i + 1); }}>Feed {food.icon} {food.name} <span>×{availableFood(economy, food.id)}</span></button>) :
-              <p>Grow some strawberries, carrots, corn or apples to feed this animal.</p>}
+            {isHungry(animal, now) && <button className="care-feed-button" type="button" onClick={() => feedSnackNow(animal.id)}>🍓 Feed hungry pet</button>}
+            {foods.length ? foods.map(food => <button key={food.id} className="care-feed-button" type="button" onClick={() => { const result = feed(animal.id, food.id); show(result); if (result.ok) { setFedAnimal(animal.id); setFeedFlash(i => i + 1); } }}>Feed {food.icon} {food.name} <span>×{availableFood(economy, food.id)}</span></button>) :
+              <p>Grow strawberries, carrots, corn or apples to help your animal grow bigger.</p>}
           </div>
-          {animal.grown && <button type="button" className="care-follow" disabled={economy.companionPet === animal.id} onClick={() => show(choose(animal.id))}>{economy.companionPet === animal.id ? "Following you" : "Use as pet"}</button>}
+          <button type="button" className="care-follow" disabled={economy.companionPet === animal.id} onClick={() => show(choose(animal.id))}>{economy.companionPet === animal.id ? "Following you" : "Use as pet"}</button>
         </div>}
       </div>
       {message && <div role="status" className={"shop-message" + (messageOk ? "" : " shop-message-error")}>{message}</div>}

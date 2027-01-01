@@ -1410,3 +1410,50 @@ body {
   .garden-animal-walker:nth-child(3n+3) { left: 75%; }
   .garden-animal-plus { animation: none; opacity: 1; }
 }
+
+
+/* A strawberry thought bubble is itself a feed button. */
+.pet-hunger-bubble, .garden-hunger-bubble {
+  position: absolute; z-index: 5; display: grid; place-items: center;
+  appearance: none; pointer-events: auto; cursor: pointer;
+  border: 2px solid #e592a0; border-radius: 50%;
+  background: #fff8f4; color: #9b283f; box-shadow: 0 3px 0 #ca7990;
+  line-height: 1; font-size: 1.45rem; width: 45px; height: 45px; padding: 0;
+}
+.pet-hunger-bubble { right: 5px; top: -34px; }
+.pet-hunger-bubble::after, .garden-hunger-bubble::after {
+  content: ""; position: absolute; left: 5px; bottom: -5px;
+  width: 10px; height: 10px; transform: rotate(45deg);
+  background: #fff8f4; border-bottom: 2px solid #e592a0; border-right: 2px solid #e592a0;
+}
+.pet-hunger-bubble:hover, .garden-hunger-bubble:hover { background: #ffe4e5; }
+.pet-hunger-bubble:focus-visible, .garden-hunger-bubble:focus-visible, .garden-animal-tap:focus-visible { outline: 3px solid #a43f75; outline-offset: 3px; }
+.pet-full-label { display: block; text-align: center; border-radius: 8px; padding: 7px; background: #edf9e2; color: #4b783e; font-size: .86rem; font-weight: 800; }
+.garden-following-pet:has(.pet-hunger-bubble):hover { animation-play-state: paused; }
+.home-page:has(.studio-stage:target) .garden-following-pet .pet-hunger-bubble { top: auto; bottom: -29px; width: 35px; height: 35px; font-size: 1.1rem; }
+.garden-animal-path { height: calc((var(--pet-size) + 54px) * var(--lanes)); }
+.garden-animal-walker {
+  cursor: default; pointer-events: none;
+  bottom: calc(var(--lane) * (var(--pet-size) + 54px) + 8px);
+}
+.garden-animal-tap {
+  appearance: none; cursor: pointer; pointer-events: auto; width: 100%; height: 100%;
+  position: relative; display: grid; place-items: center; border: 0;
+  background: transparent; padding: 0; font: inherit; line-height: 1; color: inherit; border-radius: 12px;
+}
+.garden-hunger-bubble { top: -22px; right: -6px; width: 40px; height: 40px; font-size: 1.25rem; }
+.garden-animal-walker:focus-within { animation-play-state: paused; z-index: 3; }
+.garden-animal-walker:focus-within .garden-pet-steps { animation-play-state: paused; }
+.garden-animal-walker:has(.garden-hunger-bubble:hover) { animation-play-state: paused; z-index: 3; }
+.garden-animal-walker .garden-animal-plus { left: 30%; top: -5px; pointer-events: none; }
+
+/* Unaffordable stock loses its colors, but owned items can still be used. */
+.shop-card.shop-card-unaffordable {
+  --rarity-bg: #e1e1de; --rarity-text: #676764; --rarity-border: #c8c8c2;
+  background: #f1f1ee; color: #73736b;
+}
+.shop-card-unaffordable .shop-item-icon, .shop-card-unaffordable .shop-pot-sample { filter: grayscale(1); opacity: .65; }
+.shop-card-unaffordable .shop-price { background: #e3e3df; color: #6d6d66; filter: grayscale(1); }
+.shop-card-unaffordable > p { color: #77776d; }
+.shop-card-unaffordable .shop-buy { background: #d9d9d4; color: #686862; box-shadow: none; }
+.garden-landscape { background: linear-gradient(180deg,#c9effc 0 115px,#bce79b 115px 100%); }
