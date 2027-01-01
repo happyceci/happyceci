@@ -961,12 +961,11 @@ body {
 /* Reward pencils use the same draggable tool interaction as the other pencils. */
 .studio-reward-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-top: 10px; padding-top: 8px; border-top: 1px solid #c7a57b; }
 .studio-reward-tools .studio-tool { flex: 1; min-width: 56px; }
-.tool-rainbow, .tool-gold {
+.tool-rainbow {
   border-radius: 3px 3px 0 0;
   clip-path: polygon(0 0, 100% 0, 100% 78%, 50% 100%, 0 78%);
 }
 .tool-rainbow { background: linear-gradient(180deg,#f04d4d 0%,#f4a23f 13%,#ffe34b 26%,#6ac66e 39%,#49b8e8 52%,#805bdf 65%,#e25caf 78%,#e1b384 78% 93%,#e25caf 93%); }
-.tool-gold { background: linear-gradient(90deg,#ad7714,#ffe6a1 45%,#d2a12b 70%,#a67817) 0 0 / 100% 78% no-repeat, linear-gradient(#e1b384 0 93%,#b48916 93%); }
 @media (max-width: 720px) {
   .studio-reward-tools { grid-column: 1 / -1; margin: 0; padding-top: 4px; }
   .studio-reward-tools .studio-tool { flex: 0 1 100px; }
@@ -979,4 +978,25 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .gift-button, .gift-reveal, .gift-gold .gift-sparkles, .gift-gold .gift-lid { animation: none; }
+}
+/* A round star stencil prize: the star outline is centered inside the mold. */
+.tool-star, .star-mold-icon {
+  display: inline-block; position: relative; width: 55px; height: 55px; flex: none;
+  margin: 9px 0; border-radius: 50%; border: 3px solid #9671bd;
+  background: radial-gradient(circle at 35% 30%,#f8ebff,#d2b2ef 58%,#af84d4);
+  box-shadow: inset 0 2px 4px #fff8, inset 0 -3px 5px #70469f50, 0 3px 5px #6e429b33;
+}
+.tool-star::before, .tool-star::after, .star-mold-icon::before, .star-mold-icon::after {
+  content: ""; position: absolute; top: 12%; bottom: 12%; left: 12%; right: 12%;
+  clip-path: polygon(50% 0%,61.8% 35.5%,98% 38.2%,69% 61.8%,79.4% 97%,50% 75%,20.6% 97%,31% 61.8%,2% 38.2%,38.2% 35.5%);
+}
+.tool-star::before, .star-mold-icon::before { background: var(--ink, #805ab2); }
+.tool-star::after, .star-mold-icon::after { inset: 17%; background: #fffdf5; }
+.gift-star-mold { width: 80px; height: 80px; margin: 0; vertical-align: middle; }
+.studio-moving-tool .tool-star {
+  width: var(--mold-preview-size, 110px); height: var(--mold-preview-size, 110px);
+  transform: translate(-50%, -50%); margin: 0; opacity: .78; filter: none;
+}
+@media (max-width: 720px) {
+  .studio-reward-tools .tool-star { width: 43px; height: 43px; margin: 0; }
 }

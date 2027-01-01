@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from "react";
 
 const prizeKey = "happyceci.animal-prizes.v1";
 type PrizeProgress = { won: number; claimed: number };
-type Prize = { name: string; icon: string; special: boolean; pencil?: "rainbow" | "gold" };
+type Prize = { name: string; icon: string; special: boolean; drawingTool?: "rainbow" | "star" };
 
 function prizeFor(index: number): Prize {
-  if (index === 0) return { name: "Rainbow pencil", icon: "🌈", special: false, pencil: "rainbow" };
-  if (index === 1) return { name: "Golden pencil", icon: "⭐", special: true, pencil: "gold" };
+  if (index === 0) return { name: "Rainbow pencil", icon: "🌈", special: false, drawingTool: "rainbow" };
+  if (index === 1) return { name: "Star mold", icon: "⭐", special: true, drawingTool: "star" };
   const special = index % 2 === 1;
   return { name: special ? "3 prize stars" : "1 prize star", icon: special ? "🌟🌟🌟" : "⭐", special };
 }
@@ -99,17 +99,17 @@ export function PrizeChest({ progress, claim }: { progress: PrizeProgress; claim
             <span className="gift-bow" aria-hidden="true" />
             <span className="gift-lid" aria-hidden="true" />
             <span className="gift-body" aria-hidden="true" />
-            {revealed && <span className="gift-reveal" aria-hidden="true">{revealed.icon}</span>}
+            {revealed && <span className="gift-reveal" aria-hidden="true">{revealed.drawingTool === "star" ? <span className="star-mold-icon gift-star-mold" /> : revealed.icon}</span>}
           </button>
           {revealed ? <div className="prize-result" role="status">
             <strong>{revealed.name}!</strong>
-            {revealed.pencil && <a className="prize-action" href="#pet-studio" onClick={() => setOpen(false)}>Use my new pencil</a>}
+            {revealed.drawingTool && <a className="prize-action" href="#pet-studio" onClick={() => setOpen(false)}>{revealed.drawingTool === "star" ? "Use my star mold" : "Use my new pencil"}</a>}
             {pending > 0 && <button className="prize-action" type="button" onClick={() => setRevealed(null)}>Open next prize</button>}
           </div> : <p className="prize-instruction">Tap the box to open it!</p>}
         </> : <div className="prize-empty"><span aria-hidden="true">🎁</span><p>Win an Animal Game to earn a prize!</p><a className="prize-action" href="#animal-games" onClick={() => setOpen(false)}>Play Animal Games</a></div>}
         {progress.claimed > 0 && <div className="prize-collection" aria-label="Prizes collected">
           <span>🌈 Rainbow pencil</span>
-          {progress.claimed >= 2 && <span>⭐ Golden pencil</span>}
+          {progress.claimed >= 2 && <span>⭐ Star mold</span>}
           {stars > 0 && <span>🌟 {stars} prize stars</span>}
         </div>}
       </div>
