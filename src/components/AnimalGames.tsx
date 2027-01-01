@@ -2,11 +2,15 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { drawingPrizes, drawingPrize, isMoldTool, type PrizeTool } from "./prizeCatalog";
 
 const prizeKey = "happyceci.animal-prizes.v1";
-type PrizeProgress = { won: number; claimed: number };
+type PrizeProgress = { won: number; claimed: number; matchWins: number; downgraded: number[] };
+type WinOutcome = { special: boolean; downgraded: boolean };
+const emptyProgress: PrizeProgress = { won: 0, claimed: 0, matchWins: 0, downgraded: [] };
+function goldenLuck(mistakes: number) { return Math.max(0, 100 - mistakes * 20); }
+function pairCount(matchWins: number) { return Math.min(12, 4 + matchWins); }
 type Prize = { name: string; icon: string; special: boolean; drawingTool?: PrizeTool };
 
-function prizeFor(index: number): Prize {
-  const special = index % 2 === 1;
+function prizeFor(index: number, downgraded = false): Prize {
+  const special = index % 2 === 1 && !downgraded;
   const drawing = drawingPrizes[index];
   if (drawing) return { name: drawing.name, icon: drawing.icon, special, drawingTool: drawing.tool };
   return { name: special ? "3 prize stars" : "1 prize star", icon: special ? "🌟🌟🌟" : "⭐", special };
@@ -16,11 +20,15 @@ function readProgress(): PrizeProgress {
     const data = JSON.parse(localStorage.getItem(prizeKey) ?? "{}");
     const won = Number.isSafeInteger(data.won) && data.won >= 0 ? data.won : 0;
     const claimed = Number.isSafeInteger(data.claimed) ? Math.max(0, Math.min(won, data.claimed)) : 0;
-    return { won, claimed };
-  } catch { return { won: 0, claimed: 0 }; }
+    const matchWins = Number.isSafeInteger(data.matchWins) ? Math.max(0, Math.min(won, data.matchWins)) : 0;
+    const downgraded: number[] = Array.isArray(data.downgraded) ?
+      [...new Set<number>(data.downgraded.filter((index: unknown): index is number =>
+        typeof index === "number" && Number.isSafeInteger(index) && index >= 0 && index < won && index % 2 === 1))] : [];
+    return { won, claimed, matchWins, downgraded };
+  } catch { return emptyProgress; }
 }
 export function usePrizeProgress() {
-  const [progress, setProgress] = useState<PrizeProgress>({ won: 0, claimed: 0 });
+  const [progress, setProgress] = useState<PrizeProgress>(emptyProgress);
   const current = useRef(progress);
   useEffect(() => {
     function load() {
@@ -39,14 +47,21 @@ export function usePrizeProgress() {
     setProgress(next);
     try { localStorage.setItem(prizeKey, JSON.stringify(next)); } catch { /* Keep progress for this visit. */ }
   }
-  function win() {
+  function win(game: "guess" | "match", mistakes: number): WinOutcome {
     const latest = current.current;
-    update({ ...latest, won: latest.won + 1 });
+    const plannedGold = latest.won % 2 === 1;
+    const downgraded = plannedGold && game === "match" && Math.random() * 100 >= goldenLuck(mistakes);
+    update({
+      ...latest, won: latest.won + 1,
+      matchWins: latest.matchWins + (game === "match" ? 1 : 0),
+      downgraded: downgraded ? [...latest.downgraded, latest.won] : latest.downgraded,
+    });
+    return { special: plannedGold && !downgraded, downgraded };
   }
   function claim(): Prize | null {
     const latest = current.current;
     if (latest.claimed >= latest.won) return null;
-    const prize = prizeFor(latest.claimed);
+    const prize = prizeFor(latest.claimed, latest.downgraded.includes(latest.claimed));
     update({ ...latest, claimed: latest.claimed + 1 });
     return prize;
   }
@@ -59,8 +74,8 @@ export function PrizeChest({ progress, claim }: { progress: PrizeProgress; claim
   const close = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
   const pending = progress.won - progress.claimed;
-  const gift = revealed ?? (pending > 0 ? prizeFor(progress.claimed) : null);
-  const stars = Math.max(0, progress.claimed - 2) + 2 * Math.floor(Math.max(0, progress.claimed - 2) / 2);
+  const gift = revealed ?? (pending > 0 ? prizeFor(progress.claimed, progress.downgraded.includes(progress.claimed)) : null);
+  const stars = progress.claimed + 2 * Math.floor(progress.claimed / 2) - 2 * progress.downgraded.filter((index) => index < progress.claimed).length;
   useEffect(() => {
     if (!open) return;
     close.current?.focus();
@@ -105,6 +120,7 @@ export function PrizeChest({ progress, claim }: { progress: PrizeProgress; claim
           </button>
           {revealed ? <div className="prize-result" role="status">
             <strong>{revealed.name}!</strong>
+            {revealed.drawingTool && <span className="prize-bonus">+{revealed.special ? 3 : 1} prize {revealed.special ? "stars" : "star"}</span>}
             {revealed.drawingTool && <a className="prize-action" href="#pet-studio" onClick={() => setOpen(false)}>{isMoldTool(revealed.drawingTool) ? "Use my new mold" : "Use my new drawing tool"}</a>}
             {pending > 0 && <button className="prize-action" type="button" onClick={() => setRevealed(null)}>Open next prize</button>}
           </div> : <p className="prize-instruction">Tap the box to open it!</p>}
@@ -245,18 +261,19 @@ function GuessAnimal({ questions, onWin }: { questions: GuessQuestion[]; onWin: 
     <p className="animal-feedback" role="status">{feedback}</p>
   </div>;
 }
-function shuffleCards() {
-  const cards = [0, 1, 2, 3, 0, 1, 2, 3];
-  for (let i = cards.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [cards[i], cards[j]] = [cards[j], cards[i]];
-  }
-  return cards;
+function shuffleCards(pairs: number) {
+  const chosen = shuffle(animalIds).slice(0, pairs);
+  return shuffle([...chosen, ...chosen]);
 }
-function MatchAnimals({ cards, onWin }: { cards: number[]; onWin: () => void }) {
+function MatchAnimals({ cards, plannedGold, onWin }: { cards: number[]; plannedGold: boolean; onWin: (mistakes: number) => void }) {
   const [first, setFirst] = useState<number | null>(null);
   const [second, setSecond] = useState<number | null>(null);
   const [matched, setMatched] = useState<number[]>([]);
+  const [mistakes, setMistakes] = useState(0);
+  const [feedback, setFeedback] = useState("");
+  const pairs = cards.length / 2;
+  const luck = goldenLuck(mistakes);
+  const columns = pairs <= 6 ? pairs : pairs <= 8 ? 4 : pairs <= 10 ? 5 : 6;
   useEffect(() => {
     if (second === null) return;
     const timer = window.setTimeout(() => { setFirst(null); setSecond(null); }, 850);
@@ -264,30 +281,42 @@ function MatchAnimals({ cards, onWin }: { cards: number[]; onWin: () => void }) 
   }, [second]);
   function flip(i: number) {
     if (matched.includes(i) || first === i || second !== null) return;
-    if (first === null) { setFirst(i); return; }
+    if (first === null) { setFirst(i); setFeedback(""); return; }
     if (cards[first] === cards[i]) {
       const next = [...matched, first, i];
       setMatched(next);
       setFirst(null);
-      if (next.length === cards.length) onWin();
-    } else setSecond(i);
+      setFeedback("Great match!");
+      if (next.length === cards.length) onWin(mistakes);
+    } else {
+      setSecond(i);
+      setMistakes(mistakes + 1);
+      setFeedback(plannedGold ? `Oops! Golden gift luck fell to ${goldenLuck(mistakes + 1)}%.` : "Not a match. Try again!");
+    }
   }
   return <div className="animal-game-content">
-    <div className="animal-progress">Pairs found: {matched.length / 2} / 4</div>
+    <div className="animal-progress">Pairs found: {matched.length / 2} / {pairs}</div>
     <h2>Find the matching animals!</h2>
-    <div className="animal-memory">{cards.map((id, i) => {
+    {plannedGold ? <div className="match-luck">
+      <span className="match-luck-label"><span aria-hidden="true">✨</span> Golden gift luck: <strong>{luck}%</strong></span>
+      <progress aria-label="Golden gift luck" value={luck} max={100} />
+    </div> : <div className="match-luck match-red-next"><span aria-hidden="true">🎁</span> Next prize: Red gift</div>}
+    <div className="animal-memory animal-memory-growing" style={{ "--match-columns": columns } as CSSProperties}>{cards.map((id, i) => {
       const found = matched.includes(i), visible = found || i === first || i === second;
       return <button key={i} type="button" className={`animal-card ${visible ? "animal-card-up" : ""} ${found ? "animal-card-matched" : ""}`}
         disabled={found || second !== null || i === first} aria-label={visible ? `${animals[id].name}, card ${i + 1}${found ? ", matched" : ""}` : `Turn over card ${i + 1}`}
         onClick={() => flip(i)}>{visible ? animals[id].icon : "?"}</button>;
     })}</div>
+    <p className="match-feedback" role="status">{feedback}</p>
   </div>;
 }
 type Game = "guess" | "match" | "won" | null;
-export function AnimalGames({ onWin }: { onWin: () => void }) {
+export function AnimalGames({ onWin, matchWins, nextSpecial }: { onWin: (game: "guess" | "match", mistakes: number) => WinOutcome; matchWins: number; nextSpecial: boolean }) {
   const [game, setGame] = useState<Game>(null);
   const [cards, setCards] = useState<number[]>([]);
   const [questions, setQuestions] = useState<GuessQuestion[]>([]);
+  const [outcome, setOutcome] = useState<WinOutcome | null>(null);
+  const [plannedGold, setPlannedGold] = useState(false);
   const awarded = useRef(false);
   useEffect(() => {
     function onHash() {
@@ -298,14 +327,16 @@ export function AnimalGames({ onWin }: { onWin: () => void }) {
   }, []);
   function start(next: "guess" | "match") {
     awarded.current = false;
-    if (next === "match") setCards(shuffleCards());
+    setOutcome(null);
+    setPlannedGold(nextSpecial);
+    if (next === "match") setCards(shuffleCards(pairCount(matchWins)));
     else setQuestions(nextGuessRound());
     setGame(next);
   }
-  function won() {
+  function won(kind: "guess" | "match", mistakes = 0) {
     if (awarded.current) return;
     awarded.current = true;
-    onWin();
+    setOutcome(onWin(kind, mistakes));
     setGame("won");
   }
   return <section id="animal-play" className="animal-play-stage" aria-label="Play Animal Games">
@@ -315,12 +346,13 @@ export function AnimalGames({ onWin }: { onWin: () => void }) {
       <h1>Animal Games</h1>
       {game === null && <div className="animal-game-choices">
         <button type="button" className="animal-game-option" onClick={() => start("guess")}><span aria-hidden="true">🐘 🦁</span><strong>Guess the animal</strong></button>
-        <button type="button" className="animal-game-option" onClick={() => start("match")}><span aria-hidden="true">🐰 🐰</span><strong>Match the animals</strong></button>
+        <button type="button" className="animal-game-option" onClick={() => start("match")}><span aria-hidden="true">🐰 🐰</span><strong>Match the animals</strong><span className="match-level">{pairCount(matchWins)} animal pairs</span></button>
       </div>}
-      {game === "guess" && <GuessAnimal questions={questions} onWin={won} />}
-      {game === "match" && <MatchAnimals cards={cards} onWin={won} />}
+      {game === "guess" && <GuessAnimal questions={questions} onWin={() => won("guess")} />}
+      {game === "match" && <MatchAnimals cards={cards} plannedGold={plannedGold} onWin={(mistakes) => won("match", mistakes)} />}
       {game === "won" && <div className="animal-win" role="status">
-        <span aria-hidden="true">🏆</span><h2>You won!</h2><p>A prize is waiting on the game menu.</p>
+        <span aria-hidden="true">🏆</span><h2>You won!</h2>
+        {outcome?.downgraded ? <p className="match-prize-result match-prize-red">Your golden gift turned into a red gift. You still won a prize!</p> : outcome?.special ? <p className="match-prize-result match-prize-gold">✨ A shining golden gift is waiting for you!</p> : <p className="match-prize-result match-prize-red">A red gift is waiting on the game menu.</p>}
         <a className="prize-action" href="#game-selection">Go get your prize</a>
         <button className="prize-action secondary-prize-action" type="button" onClick={() => setGame(null)}>Play another game</button>
       </div>}

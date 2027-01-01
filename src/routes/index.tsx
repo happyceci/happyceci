@@ -248,14 +248,15 @@ function Home() {
           <h1>How to play</h1>
           <div className="animal-help-text">
             <p>Guess the animal: choose the animal that matches the clue.</p>
-            <p>Match the animals: turn over two cards at a time to find all four matching pairs.</p>
+            <p>Match the animals: turn over two cards at a time to find all the matching pairs. Every win adds another pair, up to twelve.</p>
+            <p>When a golden gift is next, every wrong match lowers your golden gift luck by 20%. A golden gift has three prize stars, but a red gift has one. You still earn a prize when you win!</p>
             <p>Every time you win, go to the game menu and tap <strong>Get prize</strong>. Open your gift to collect it!</p>
             <p>Your first prize is a rainbow pencil you can use in Draw a Pet.</p>
           </div>
           <a className="prize-action" href="#animal-play">Start</a>
         </div>
       </section>
-      <AnimalGames onWin={prizes.win} />
+      <AnimalGames onWin={prizes.win} matchWins={prizes.progress.matchWins} nextSpecial={prizes.progress.won % 2 === 1} />
       <section id="game-selection" className="game-selection" aria-label="Game selection">
         <a className="back-button" href="#home" aria-label="Go back to Games">
           <span aria-hidden="true">←</span> Go back

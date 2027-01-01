@@ -1042,3 +1042,26 @@ body {
   .studio-reward-tools:has(> .studio-tool:nth-child(9)) .tool-confetti,
   .studio-reward-tools:has(> .studio-tool:nth-child(9)) .tool-glow { height: 38px; }
 }
+/* Matching grows with each victory and shows golden gift luck. */
+.animal-game-option .match-level { font-size: .9rem; font-weight: 650; color: #477b37; }
+.animal-memory-growing { grid-template-columns: repeat(var(--match-columns, 4), minmax(0, 1fr)); }
+.animal-memory-growing .animal-card { font-size: clamp(1.55rem, 4.7vw, 3.5rem); }
+.match-luck {
+  width: min(340px, 100%); margin: -5px auto 17px; padding: 9px 13px; border-radius: 13px;
+  border: 1px solid #e1b75c; background: #fff5cb; color: #835b10; display: grid; gap: 5px; font-weight: 750;
+}
+.match-luck-label { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: .95rem; }
+.match-luck progress { appearance: none; width: 100%; height: 12px; overflow: hidden; border: 0; border-radius: 999px; background: #f3dca3; }
+.match-luck progress::-webkit-progress-bar { background: #f3dca3; border-radius: 999px; }
+.match-luck progress::-webkit-progress-value { background: linear-gradient(90deg,#e8af29,#ffd859,#dea320); border-radius: 999px; transition: width .3s; }
+.match-luck progress::-moz-progress-bar { background: #e3aa2a; border-radius: 999px; }
+.match-red-next { display: block; background: #fff1f2; color: #9b3448; border-color: #e9a7b3; }
+.match-feedback { margin: 13px 0 0; min-height: 1.4em; font-weight: 750; color: #6e511d; font-size: .95rem; }
+.match-prize-result { padding: 12px 16px; border-radius: 14px; font-weight: 750; max-width: 440px; }
+.match-prize-red { background: #fff0f2; color: #9d3448; }
+.match-prize-gold { background: #fff5ce; color: #805913; border: 1px solid #e9c65e; }
+.prize-bonus { color: #835b10; font-weight: 800; }
+@media (max-width: 600px) {
+  .animal-memory-growing { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+  .animal-memory-growing .animal-card { font-size: clamp(1.4rem, 7vw, 2.75rem); }
+}
