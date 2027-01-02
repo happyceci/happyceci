@@ -320,16 +320,19 @@ function Home() {
           {hasGarden(economy) && <a className="game-choice" href="#my-garden">Garden</a>}
         </div>
         <LanguageButton language={language} />
+        {prizes.playerId && <small className="player-gift-info" style={{position:"absolute",bottom:12,left:"50%",transform:"translateX(-50%)",textAlign:"center",maxWidth:"90%",background:"#ffffffdc",padding:"6px 12px",borderRadius:12}}>Player ID: <span data-no-translate>{prizes.playerId.slice(0,8).toUpperCase()}</span> · The owner can send you game coins.</small>}
       </section>
       <section id="home" className="hero-stage">
         <div className="hero-copy">
-          <h1>HAPPY CECI</h1>
+          <h1 translate="no" data-no-translate>HAPPY CECI</h1>
           <a className="start-button" href="#game-selection">
             Start <span aria-hidden="true">→</span>
           </a>
           <LanguageButton language={language} />
+          <small style={{display:"block",marginTop:12,maxWidth:380,lineHeight:1.4}}>An anonymous player ID and recent activity let the owner send you game coins. No real names are collected.</small>
         </div>
       </section>
+      {prizes.giftNotice > 0 && <div role="status" style={{position:"fixed",top:82,left:"50%",transform:"translateX(-50%)",zIndex:1000,background:"#258245",color:"white",borderRadius:20,padding:"12px 20px",fontWeight:800,boxShadow:"0 4px 16px #0003"}}>You received {prizes.giftNotice} game coins! 🪙</div>}
       <GardenFollower manage={prizes.manage} economy={economy} clear={prizes.clearCompanion} snack={prizes.feedSnack} release={prizes.releaseBird} />
       {savedPet && !economy.companionPet && !economy.drawnPetHidden && (
         <aside ref={petMenu} className="saved-pet" aria-label="Your pet companion">

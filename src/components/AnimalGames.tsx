@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { drawingPrizes, drawingPrize, isMoldTool, type PrizeTool } from "./prizeCatalog";
 
-import { emptyEconomy, readEconomy, exchangeStars, buyItem, useItem, waterPlant, sellPlant, sellPet, adoptBird, releaseBird, removeBirdhouse, sellBirdhouse, harvestPlant, feedAnimal, chooseCompanion, clearCompanion, chooseDrawnPet, feedSnack, takeStrawberry, managePurchase, restoreStored, fortifyGarden, inspectFence, repairFence, wolfVisit, cleanGardenMess, type ManageTarget, type ManageAction, type Economy, type ActionResult } from "./shopEconomy";
+import { MAX_COINS, emptyEconomy, readEconomy, exchangeStars, buyItem, useItem, waterPlant, sellPlant, sellPet, adoptBird, releaseBird, removeBirdhouse, sellBirdhouse, harvestPlant, feedAnimal, chooseCompanion, clearCompanion, chooseDrawnPet, feedSnack, takeStrawberry, managePurchase, restoreStored, fortifyGarden, inspectFence, repairFence, wolfVisit, cleanGardenMess, type ManageTarget, type ManageAction, type Economy, type ActionResult } from "./shopEconomy";
 
 const prizeKey = "happyceci.animal-prizes.v1";
-type PrizeProgress = { won: number; claimed: number; matchWins: number; downgraded: number[]; economy: Economy };
+type PrizeProgress = { won: number; claimed: number; matchWins: number; downgraded: number[]; economy: Economy; ownerGift?: { playerId: string; credited: number } };
 type WinOutcome = { special: boolean; downgraded: boolean };
 const emptyProgress: PrizeProgress = { won: 0, claimed: 0, matchWins: 0, downgraded: [], economy: emptyEconomy };
 function goldenLuck(mistakes: number) { return Math.max(0, 100 - mistakes * 20); }
@@ -35,7 +35,9 @@ function readProgress(): PrizeProgress {
     const downgraded: number[] = Array.isArray(data.downgraded) ?
       [...new Set<number>(data.downgraded.filter((index: unknown): index is number =>
         typeof index === "number" && Number.isSafeInteger(index) && index >= 0 && index < won && index % 2 === 1))] : [];
-    return { won, claimed, matchWins, downgraded, economy: readEconomy(data.economy, earnedStars({ claimed, downgraded })) };
+    const gift = data.ownerGift;
+    const ownerGift = typeof gift?.playerId === "string" && Number.isSafeInteger(gift.credited) && gift.credited >= 0 ? {playerId: gift.playerId, credited: gift.credited} : undefined;
+    return { won, claimed, matchWins, downgraded, ownerGift, economy: readEconomy(data.economy, earnedStars({ claimed, downgraded })) };
   } catch { return emptyProgress; }
 }
 export function usePrizeProgress() {
@@ -52,6 +54,64 @@ export function usePrizeProgress() {
     }
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
+  }, []);
+  const [playerId, setPlayerId] = useState("");
+  const [giftNotice, setGiftNotice] = useState(0);
+  useEffect(() => {
+    let live = true, busy = false;
+    let noticeTimer: number | undefined;
+    const pulse = async () => {
+      if (!live || busy || document.hidden || !window.location.hash || window.location.hash === "#home") return;
+      busy = true;
+      const sync = async () => {
+        if (!live) return;
+        const saved = readProgress();
+        const response = await fetch("/api/player/pulse", {
+          method: "POST", headers: {"Content-Type": "application/json"},
+          credentials: "same-origin", cache: "no-store",
+          body: JSON.stringify({id: saved.ownerGift?.playerId, ack: saved.ownerGift?.credited}),
+        });
+        if (!response.ok || !live) return;
+        const gift = await response.json();
+        if (typeof gift.id !== "string" || !Number.isSafeInteger(gift.totalSent) || !Number.isSafeInteger(gift.credited)) return;
+        setPlayerId(gift.id);
+        const latest = readProgress();
+        const previous = Math.min(gift.totalSent, Math.max(gift.credited, latest.ownerGift?.playerId === gift.id ? latest.ownerGift.credited : 0));
+        const amount = Math.max(0, Math.min(MAX_COINS - latest.economy.coins, gift.totalSent - previous));
+        const credited = previous + amount;
+        if (amount || latest.ownerGift?.playerId !== gift.id || latest.ownerGift.credited !== credited) {
+          const next = {...latest, ownerGift:{playerId:gift.id,credited}, economy:{...latest.economy,coins:latest.economy.coins+amount}};
+          // Persist before acknowledging; reloads never add the same gift twice.
+          localStorage.setItem(prizeKey, JSON.stringify(next));
+          current.current = next;
+          setProgress(next);
+          if(amount) {
+            setGiftNotice(amount);
+            window.clearTimeout(noticeTimer);
+            noticeTimer = window.setTimeout(() => setGiftNotice(0), 6000);
+          }
+        }
+        if (credited > gift.credited) {
+          await fetch("/api/player/pulse", {method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",cache:"no-store",body:JSON.stringify({id:gift.id,ack:credited})});
+        }
+      };
+      try {
+        if (navigator.locks) await navigator.locks.request("happyceci-owner-gift", sync);
+        else await sync();
+      } catch { /* Offline play continues normally; retry next time. */ }
+      finally { busy = false; }
+    };
+    void pulse();
+    const timer = window.setInterval(pulse, 30000);
+    window.addEventListener("hashchange", pulse);
+    document.addEventListener("visibilitychange", pulse);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+      window.clearTimeout(noticeTimer);
+      window.removeEventListener("hashchange", pulse);
+      document.removeEventListener("visibilitychange", pulse);
+    };
   }, []);
   function update(next: PrizeProgress) {
     current.current = next;
@@ -82,7 +142,7 @@ export function usePrizeProgress() {
     if (result.ok) update({ ...latest, economy: result.next });
     return { ok: result.ok, message: result.message };
   }
-  return { progress, win, claim, stars: earnedStars(progress) - progress.economy.spentStars,
+  return { progress, playerId, giftNotice, win, claim, stars: earnedStars(progress) - progress.economy.spentStars,
     exchange: () => apply(exchangeStars),
     buy: (id: string) => apply(e => buyItem(e, id)),
     use: (id: string, target?: number) => apply(e => useItem(e, id, target)),
