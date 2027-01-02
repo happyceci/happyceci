@@ -49,11 +49,11 @@ export type GardenAnimal = { id: string; kind: string; growth: number; lastFed: 
 export type Economy = {
   coins: number; spentStars: number; owned: Record<string, number>; plants: GardenPlant[];
   activePet: string | null; activeCan: string | null; activeDecor: string | null; nextPlantId: number;
-  gardenReady: boolean; food: Record<string, number>; animals: GardenAnimal[]; companionPet: string | null;
+  gardenReady: boolean; food: Record<string, number>; animals: GardenAnimal[]; companionPet: string | null; drawnPetHidden: boolean;
 };
 export type ActionResult = { ok: boolean; message: string };
 type Change = ActionResult & { next: Economy };
-export const emptyEconomy: Economy = { coins: 0, spentStars: 0, owned: {}, plants: [], activePet: null, activeCan: null, activeDecor: null, nextPlantId: 1, gardenReady: false, food: {}, animals: [], companionPet: null };
+export const emptyEconomy: Economy = { coins: 0, spentStars: 0, owned: {}, plants: [], activePet: null, activeCan: null, activeDecor: null, nextPlantId: 1, gardenReady: false, food: {}, animals: [], companionPet: null, drawnPetHidden: false };
 const starter = (): GardenPlant => ({ id: 1, kind: "daisy", growth: 0, pot: "", tilled: false });
 const clampInt = (value: unknown, max: number) => typeof value === "number" && Number.isSafeInteger(value) ? Math.max(0, Math.min(value, max)) : 0;
 export function hasGarden(e: Economy) { return !!e.owned.garden; }
@@ -103,7 +103,7 @@ export function readEconomy(value: unknown, earnedStars: number): Economy {
   }
   const petId = (id: unknown) => typeof id === "string" && animals.some(pet => pet.id === id) ? id : null;
   return { gardenReady: !!owned.garden && (data.gardenReady === true || plants.some(p => p.growth >= MATURE)),
-    food, animals, companionPet: petId(data.companionPet),
+    food, animals, companionPet: petId(data.companionPet), drawnPetHidden: data.drawnPetHidden === true || !!petId(data.companionPet),
     coins: clampInt(data.coins, MAX_COINS), spentStars: clampInt(data.spentStars, earnedStars), owned, plants,
     activePet: petId(data.activePet), activeCan: active(data.activeCan, "can"), activeDecor: active(data.activeDecor, "decor"),
     nextPlantId: plants.reduce((max, p) => Math.max(max, p.id + 1), Math.max(1, clampInt(data.nextPlantId, Number.MAX_SAFE_INTEGER - 1))) };
@@ -170,7 +170,7 @@ export function useItem(e: Economy, id: string, target?: number): Change {
 }
 
 const adultPets: Record<string, { name: string; icon: string }> = {
-  chick: { name: "Chicken", icon: "🐔" }, rabbit: { name: "Rabbit", icon: "🐇" },
+  chick: { name: "Chicken", icon: "🐓" }, rabbit: { name: "Rabbit", icon: "🐇" },
   kitten: { name: "Cat", icon: "🐈" }, puppy: { name: "Dog", icon: "🐕" },
   fox: { name: "Fox", icon: "🦊" }, dragon: { name: "Dragon", icon: "🐉" },
 };
@@ -226,10 +226,14 @@ export function feedAnimal(e: Economy, id: string, foodId: string): Change {
 export function chooseCompanion(e: Economy, id: string): Change {
   const pet = petInfo(e, id);
   if (!pet) return fail(e, "Choose an animal first!");
-  return success({ ...e, companionPet: id, activePet: id }, pet.name + " will follow you around the games!");
+  return success({ ...e, companionPet: id, activePet: id, drawnPetHidden: true }, pet.name + " will follow you around the games!");
 }
 export function clearCompanion(e: Economy): Change {
-  return success({ ...e, companionPet: null, activePet: null }, "Your animal has stopped following you and is back in the garden.");
+  return success({ ...e, companionPet: null, activePet: null, drawnPetHidden: true }, "Your animal has stopped following you and is back in the garden.");
+}
+
+export function chooseDrawnPet(e: Economy): Change {
+  return success({ ...e, companionPet: null, activePet: null, drawnPetHidden: false }, "Your drawn pet will follow you now.");
 }
 
 export function isHungry(pet: { lastFed: number }, now: number = Date.now()) {

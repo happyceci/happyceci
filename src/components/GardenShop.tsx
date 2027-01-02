@@ -39,7 +39,7 @@ function petLabel(e: Economy, pet: NonNullable<ReturnType<typeof petInfo>>) {
   const siblings = e.animals.filter(a => a.kind === pet.animalKind);
   return siblings.length > 1 ? pet.name + " #" + (siblings.findIndex(a => a.id === pet.id) + 1) : pet.name;
 }
-export function GardenFollower({ economy, hasDrawing, clear, snack }: { economy: Economy; hasDrawing: boolean; clear: () => ActionResult; snack: (id: string) => ActionResult }) {
+export function GardenFollower({ economy, clear, snack }: { economy: Economy; clear: () => ActionResult; snack: (id: string) => ActionResult }) {
   const pet = petInfo(economy, economy.companionPet);
   const [open, setOpen] = useState(false);
   const [flash, setFlash] = useState(0);
@@ -60,15 +60,21 @@ export function GardenFollower({ economy, hasDrawing, clear, snack }: { economy:
     if (pet && snack(pet.id).ok) { setFlash(n => n + 1); setOpen(false); }
   }
   return <aside className="saved-pet garden-following-pet" aria-label="Your animal companion">
-    {hungry && <button type="button" className="pet-hunger-bubble" aria-label={"Feed " + pet.name + " a strawberry"} onClick={feedNow}>🍓</button>}
+    {hungry && !open && <button type="button" className="pet-hunger-bubble" aria-label={"Feed " + pet.name + " a strawberry"} onClick={feedNow}>🍓</button>}
     {flash > 0 && <span key={flash} className="pet-feed-feedback" role="status" aria-label="Pet fed">+1</span>}
     <button type="button" className="saved-pet-toggle garden-following-toggle" aria-label={"My pet: " + pet.name} aria-expanded={open} onClick={() => setOpen(!open)}>
       <span role="img" aria-label={pet.name}>{pet.icon}</span>
     </button>
     {open && <div className="saved-pet-actions garden-following-actions">
       {hungry ? <button type="button" className="care-feed-button" onClick={feedNow}>🍓 Feed pet</button> : <span className="pet-full-label">Pet is full!</span>}
-      <a className="shop-use" href="#my-garden" onClick={() => setOpen(false)}>Visit garden</a>
-      <button className="shop-use" type="button" title={hasDrawing ? "Stop following and show your drawn pet again" : "Stop following and keep your animal in the garden"} onClick={() => { clear(); setOpen(false); }}>Return to garden</button>
+      <button className="return-pet-button" type="button" onClick={() => {
+        const result = clear();
+        if (result.ok) {
+          setOpen(false);
+          setFlash(0);
+          window.location.hash = hasGarden(economy) ? "#my-garden" : "#animal-shop";
+        }
+      }}>Return to garden</button>
     </div>}
   </aside>;
 }

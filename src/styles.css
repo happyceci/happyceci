@@ -1457,3 +1457,23 @@ body {
 .shop-card-unaffordable > p { color: #77776d; }
 .shop-card-unaffordable .shop-buy { background: #d9d9d4; color: #686862; box-shadow: none; }
 .garden-landscape { background: linear-gradient(180deg,#c9effc 0 115px,#bce79b 115px 100%); }
+
+/* Keep the companion menu clear and stationary on phones, too. */
+.garden-following-actions {
+  z-index: 7; min-width: 172px; padding: 9px; gap: 9px;
+  background: #fffaf0; border: 2px solid #d8be99;
+  border-radius: 15px; box-shadow: 0 5px 16px #554b3030;
+}
+.garden-following-pet:has(.garden-following-actions) { animation-play-state: paused; }
+.return-pet-button {
+  appearance: none; border: 2px solid #a34245; border-radius: 11px;
+  min-height: 46px; padding: 10px 12px; background: #e95d65;
+  color: white; font: inherit; font-weight: 800; cursor: pointer; white-space: nowrap;
+  box-shadow: 0 3px 0 #ad3a42; touch-action: manipulation;
+}
+.return-pet-button:hover { background: #d94752; }
+.return-pet-button:focus-visible { outline: 3px solid #a63647; outline-offset: 3px; }
+.garden-animal-walker:has(.garden-animal-tap:active),
+.garden-animal-walker:has(.garden-hunger-bubble:active) { animation-play-state: paused; }
+.garden-animal-tap, .garden-hunger-bubble, .pet-hunger-bubble, .garden-following-toggle { touch-action: manipulation; }
+.restore-drawing { min-height: 66px; font-size: 1rem; }

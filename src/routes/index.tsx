@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { PetStudio } from "../components/PetStudio";
 import { AnimalGames, PrizeChest, usePrizeProgress } from "../components/AnimalGames";
-import { CoinBalance, ExchangeControls, ShopScene, GardenScene, ShopPet, GardenFollower } from "../components/GardenShop";
+import { CoinBalance, ExchangeControls, ShopScene, GardenScene, GardenFollower } from "../components/GardenShop";
 import { hasGarden } from "../components/shopEconomy";
 import { upgradePetImage } from "../components/petImage";
 
@@ -161,7 +161,7 @@ function Home() {
   }
 
   function savePet(pet: string) {
-    if (economy.companionPet) prizes.clearCompanion();
+    if (economy.companionPet || economy.drawnPetHidden) prizes.chooseDrawnPet();
     petRevision.current++;
     setSavedPet(pet);
     setPetMenuOpen(false);
@@ -212,6 +212,7 @@ function Home() {
         <div className="pet-buttons" aria-label="Draw a Pet choices">
           <a className="pet-choice" href="#pet-help" onClick={() => readPetHelp()}>Help</a>
           <a className="pet-choice" href="#pet-studio">Create now</a>
+          {savedPet && economy.drawnPetHidden && <button className="pet-choice restore-drawing" type="button" onClick={() => { prizes.chooseDrawnPet(); setPetMenuOpen(false); setFeedFlash(0); }}>Use my drawn pet</button>}
         </div>
       </section>
       <section id="pet-help" className="pet-help-stage" aria-label="Draw a Pet help">
@@ -311,7 +312,6 @@ function Home() {
           <a className="game-choice" href="#draw-a-pet">Draw a Pet</a>
           {hasGarden(economy) && <a className="game-choice" href="#my-garden">Garden</a>}
         </div>
-        <ShopPet economy={economy} />
       </section>
       <section id="home" className="hero-stage">
         <div className="hero-copy">
@@ -321,8 +321,8 @@ function Home() {
           </a>
         </div>
       </section>
-      <GardenFollower economy={economy} hasDrawing={!!savedPet} clear={prizes.clearCompanion} snack={prizes.feedSnack} />
-      {savedPet && !economy.companionPet && (
+      <GardenFollower economy={economy} clear={prizes.clearCompanion} snack={prizes.feedSnack} />
+      {savedPet && !economy.companionPet && !economy.drawnPetHidden && (
         <aside ref={petMenu} className="saved-pet" aria-label="Your pet companion">
           <button
             className="saved-pet-toggle"
