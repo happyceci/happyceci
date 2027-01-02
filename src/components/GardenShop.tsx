@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { catalog, hasGarden, hasBloom, shopItem, purchaseBlock, repeatable, MAX_COINS, STAR_VALUE, MATURE, PET_MATURE, petInfo, availableFood, cravingInfo, cravings, isHungry, decorationsPlaced, managedItem, GARDEN_PROTECTION_PRICE, WOLF_WARNING_MS, WOLF_MIN_WAIT_MS, WOLF_MAX_WAIT_MS, messInfo, type ManageAction, type ManageTarget, type ShopItem, type Economy, type ActionResult } from "./shopEconomy";
+import { catalog, hasGarden, hasBloom, shopItem, purchaseBlock, repeatable, MAX_COINS, STAR_VALUE, MATURE, PET_MATURE, petInfo, availableFood, cravingInfo, cravings, isHungry, decorationsPlaced, managedItem, GARDEN_PROTECTION_PRICE, WOLF_WARNING_MS, WOLF_MIN_WAIT_MS, WOLF_MAX_WAIT_MS, messInfo, localGardenDay, type ManageAction, type ManageTarget, type ShopItem, type Economy, type ActionResult } from "./shopEconomy";
 
 type Buy = (id: string) => ActionResult;
 type Use = (id: string, target?: number) => ActionResult;
@@ -338,11 +338,11 @@ function useWolfWarning(enabled: boolean, resolve: () => void) {
   return enabled && inGarden && warning;
 }
 type GardenActions = {
-  economy: Economy; use: Use; manage: Manage; restore: Restore; water: (id: number) => ActionResult; fortify: () => ActionResult; wolf: () => ActionResult; clean: (id: number) => ActionResult;
+  economy: Economy; use: Use; manage: Manage; restore: Restore; water: (id: number) => ActionResult; fortify: () => ActionResult; inspect: () => ActionResult; repair: () => ActionResult; wolf: () => ActionResult; clean: (id: number) => ActionResult;
   adoptBird: () => ActionResult; releaseBird: (id: string) => ActionResult; harvest: (id: number) => ActionResult;
   feed: (id: string, food: string) => ActionResult; choose: (id: string) => ActionResult; snack: (id: string) => ActionResult; clear: () => ActionResult;
 };
-export function GardenScene({ economy, use, manage, restore, water, fortify, wolf, clean, adoptBird, releaseBird, harvest, feed, choose, snack, clear }: GardenActions) {
+export function GardenScene({ economy, use, manage, restore, water, fortify, inspect, repair, wolf, clean, adoptBird, releaseBird, harvest, feed, choose, snack, clear }: GardenActions) {
   const tap = useDoubleTap();
   const management = useManageMenu(economy, (target, action) => {
     const change = () => manage(target, action);
@@ -355,7 +355,16 @@ export function GardenScene({ economy, use, manage, restore, water, fortify, wol
   const [selectedAnimal, setSelectedAnimal] = useState<string | null>(null);
   const [selectedMess, setSelectedMess] = useState<number | null>(null);
   const dirtySpots = economy.gardenMess ?? [];
-  const wolfWarning = useWolfWarning(hasGarden(economy) && !economy.gardenFortified, () => {
+  const [today, setToday] = useState("");
+  useEffect(() => {
+    const updateDay = () => setToday(localGardenDay());
+    updateDay();
+    const id = window.setInterval(updateDay, 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const fenceChecked = !!today && economy.fenceCheckedDay === today && !economy.fenceNeedsCheck;
+  const visibleHoles = fenceChecked ? economy.fenceHoles ?? 0 : 0;
+  const wolfWarning = useWolfWarning(hasGarden(economy), () => {
     const result = wolf();
     show(result);
     if (result.ok) { setSelectedAnimal(null); setFedAnimal(null); setFeedFlash(0); setSelectedMess(null); }
@@ -444,18 +453,21 @@ export function GardenScene({ economy, use, manage, restore, water, fortify, wol
     </div>
     {hasGarden(economy) && <div className={"garden-protection-bar" + (wolfWarning ? " wolf-warning-bar" : "")}>
       <div className="garden-protection-status" role={wolfWarning ? "alert" : "status"}>
-        {wolfWarning ? <><strong>🐺 A wolf is coming!</strong><span>Strengthen your garden to keep it out.</span></> :
-          economy.gardenFortified ? <><strong>🛡️ Garden protected</strong><span>Wolves cannot get in.</span></> :
+        {wolfWarning ? <><strong>🐺 A wolf is coming!</strong><span>{economy.gardenFortified ? "The wolf can enter through a hole! Check and repair your fence." : "Strengthen your garden to keep it out."}</span></> :
+          economy.gardenFortified ? <><strong>{fenceChecked ? visibleHoles ? "Fence has holes" : "🛡️ Fence is strong" : "🛡️ Check your fence"}</strong><span>{fenceChecked ? visibleHoles ? "A wolf can get in through a hole. Repair every hole!" : "Checked today. Check again after a wolf visit." : "Check for holes every day and after each wolf visit."}</span></> :
           <><strong>Protect your animals</strong><span>A wolf sometimes visits an unprotected garden.</span></>}
       </div>
-      {!economy.gardenFortified && <button className="strengthen-garden" type="button" disabled={economy.coins < GARDEN_PROTECTION_PRICE} onClick={() => show(fortify())}>
+      {economy.gardenFortified ? <div className="fence-care-actions">
+        <button className="strengthen-garden" type="button" onClick={() => show(inspect())}>Check for holes</button>
+        {visibleHoles > 0 && <button className="repair-fence" type="button" onClick={() => show(repair())}>Repair hole ({visibleHoles})</button>}
+      </div> : <button className="strengthen-garden" type="button" disabled={economy.coins < GARDEN_PROTECTION_PRICE} onClick={() => show(fortify())}>
         <span>Make garden stronger</span><span>{coin} {GARDEN_PROTECTION_PRICE}</span>
       </button>}
     </div>}
     {!hasGarden(economy) ? <div className="garden-locked"><span>🏡</span><h2>{economy.owned.garden ? "Your garden is put away" : "Buy your garden for " + coin + " 300"}</h2>{economy.owned.garden ? <button className="shop-use" type="button" onClick={() => show(use("garden"))}>Restore garden</button> : <a className="shop-use" href="#animal-shop">Go to shop</a>}</div> : <>
       <div className={"garden-landscape" + (economy.gardenFortified ? " fortified-garden" : "") + (hasSkyBirds ? " has-sky-birds" : "") + (visitorLanes ? " with-birdhouse" : "")} style={{ "--sky-lanes": skyLanes, "--visitor-lanes": visitorLanes, "--owned-bird-lanes": birdLanes } as CSSProperties}>
         <div className="garden-sky" aria-hidden="true"><span>☁️</span><span>☀️</span><span>☁️</span></div>
-        <div className="garden-fence" aria-hidden="true" />
+        <div className="garden-fence" aria-hidden="true">{Array.from({ length: visibleHoles }, (_, i) => <span className="fence-hole" key={i} style={{ left: (18 + i * 28) + "%" }} />)}</div>
         {wolfWarning && <div className="wolf-visit" role="img" aria-label="A gray wolf is approaching the garden">
           <img src="/pets/wolf.webp" className="wolf-sprite" alt="" draggable={false} />
         </div>}

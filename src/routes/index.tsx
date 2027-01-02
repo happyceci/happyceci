@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { PetStudio } from "../components/PetStudio";
+import { LanguageButton, LanguageDialog, useGameLanguage } from "../components/LanguageMenu";
 import { AnimalGames, PrizeChest, usePrizeProgress } from "../components/AnimalGames";
 import { CoinBalance, ExchangeControls, ShopScene, GardenScene, GardenFollower } from "../components/GardenShop";
 import { hasGarden, availableFood } from "../components/shopEconomy";
@@ -24,6 +25,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
+  const language = useGameLanguage();
   const prizes = usePrizeProgress();
   const economy = prizes.progress.economy;
   const [savedPet, setSavedPet] = useState<string | null>(null);
@@ -112,14 +114,15 @@ function Home() {
       return;
     }
     stopPetHelp();
-    const voice = new SpeechSynthesisUtterance("How to play Draw a Pet. " + petHelpSteps.join(" "));
-    voice.lang = "en-US";
+    const visibleHelp = Array.from(document.querySelectorAll<HTMLElement>("#pet-help .pet-help-steps li")).map(item => item.textContent ?? "").join(" ");
+    const voice = new SpeechSynthesisUtterance(visibleHelp || petHelpSteps.join(" "));
+    voice.lang = language.code === "en" ? "en-US" : language.code;
     voice.rate = 0.92;
     const voices = window.speechSynthesis.getVoices();
-    const english = voices.find((item) => item.lang === "en-US" && item.default) ??
-      voices.find((item) => item.lang === "en-US") ??
-      voices.find((item) => item.lang.startsWith("en"));
-    if (english) voice.voice = english;
+    const chosenVoice = voices.find(item => item.lang === voice.lang && item.default) ??
+      voices.find(item => item.lang === voice.lang) ??
+      voices.find(item => item.lang.split("-")[0] === voice.lang.split("-")[0]);
+    if (chosenVoice) voice.voice = chosenVoice;
     helpSpeech.current = voice;
     setReadingHelp(true);
     voice.onend = () => {
@@ -193,7 +196,7 @@ function Home() {
   }
 
   return (
-    <main className="home-page">
+    <main ref={language.root} className="home-page">
       <section id="garden" className="garden-stage" aria-label="Graveyard with a gravestone">
         <a className="back-button" href="#game-selection" aria-label="Go back to game choices">
           <span aria-hidden="true">←</span> Go back
@@ -296,14 +299,14 @@ function Home() {
             <p>When a golden gift is next, wrong matches lower your chance of getting it: 100%, 80%, 60% and so on. You will still win a red gift if you don't get the golden one.</p>
             <p>After winning, return to the game menu and tap <strong>Get prize</strong>. Your prizes can include drawing tools, molds and stars.</p>
             <p><strong>1 ⭐ = 100 🪙</strong> Tap Exchange stars on the game menu to turn stars into coins. Use coins in Duck's Shop to buy pets, a garden and gardening tools.</p>
-            <p><strong>Protect your garden:</strong> A wolf can visit while you play. Spend 500 coins on Make garden stronger to keep it out. Tap a dirty spot, then tap Clean to tidy the garden.</p>
+            <p><strong>Protect your garden:</strong> A wolf can visit while you play. Spend 500 coins on Make garden stronger to build a fence. Check it for holes daily and after every wolf visit, and repair any holes for free. Tap a dirty spot, then tap Clean to tidy the garden.</p>
           </div>
           <a className="prize-action" href="#animal-play">Start</a>
         </div>
       </section>
       <AnimalGames onWin={prizes.win} matchWins={prizes.progress.matchWins} nextSpecial={prizes.progress.won % 2 === 1} />
       <ShopScene economy={economy} buy={prizes.buy} use={prizes.use} manage={prizes.manage} />
-      <GardenScene economy={economy} use={prizes.use} water={prizes.water} fortify={prizes.fortify} wolf={prizes.wolf} clean={prizes.clean} manage={prizes.manage} restore={prizes.restore} adoptBird={prizes.adoptBird} releaseBird={prizes.releaseBird} harvest={prizes.harvest} feed={prizes.feedAnimal} choose={prizes.chooseCompanion} snack={prizes.feedSnack} clear={prizes.clearCompanion} />
+      <GardenScene economy={economy} use={prizes.use} water={prizes.water} fortify={prizes.fortify} inspect={prizes.inspect} repair={prizes.repair} wolf={prizes.wolf} clean={prizes.clean} manage={prizes.manage} restore={prizes.restore} adoptBird={prizes.adoptBird} releaseBird={prizes.releaseBird} harvest={prizes.harvest} feed={prizes.feedAnimal} choose={prizes.chooseCompanion} snack={prizes.feedSnack} clear={prizes.clearCompanion} />
       <section id="game-selection" className="game-selection" aria-label="Game selection">
         <a className="back-button" href="#home" aria-label="Go back to HAPPY CECI">
           <span aria-hidden="true">←</span> Go back
@@ -316,6 +319,7 @@ function Home() {
           <a className="game-choice" href="#draw-a-pet">Draw a Pet</a>
           {hasGarden(economy) && <a className="game-choice" href="#my-garden">Garden</a>}
         </div>
+        <LanguageButton language={language} />
       </section>
       <section id="home" className="hero-stage">
         <div className="hero-copy">
@@ -323,6 +327,7 @@ function Home() {
           <a className="start-button" href="#game-selection">
             Start <span aria-hidden="true">→</span>
           </a>
+          <LanguageButton language={language} />
         </div>
       </section>
       <GardenFollower manage={prizes.manage} economy={economy} clear={prizes.clearCompanion} snack={prizes.feedSnack} release={prizes.releaseBird} />
@@ -350,6 +355,7 @@ function Home() {
           )}
         </aside>
       )}
+      <LanguageDialog language={language} />
     </main>
   );
 }

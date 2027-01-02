@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { drawingPrizes, drawingPrize, isMoldTool, type PrizeTool } from "./prizeCatalog";
 
-import { emptyEconomy, readEconomy, exchangeStars, buyItem, useItem, waterPlant, sellPlant, sellPet, adoptBird, releaseBird, removeBirdhouse, sellBirdhouse, harvestPlant, feedAnimal, chooseCompanion, clearCompanion, chooseDrawnPet, feedSnack, takeStrawberry, managePurchase, restoreStored, fortifyGarden, wolfVisit, cleanGardenMess, type ManageTarget, type ManageAction, type Economy, type ActionResult } from "./shopEconomy";
+import { emptyEconomy, readEconomy, exchangeStars, buyItem, useItem, waterPlant, sellPlant, sellPet, adoptBird, releaseBird, removeBirdhouse, sellBirdhouse, harvestPlant, feedAnimal, chooseCompanion, clearCompanion, chooseDrawnPet, feedSnack, takeStrawberry, managePurchase, restoreStored, fortifyGarden, inspectFence, repairFence, wolfVisit, cleanGardenMess, type ManageTarget, type ManageAction, type Economy, type ActionResult } from "./shopEconomy";
 
 const prizeKey = "happyceci.animal-prizes.v1";
 type PrizeProgress = { won: number; claimed: number; matchWins: number; downgraded: number[]; economy: Economy };
@@ -90,6 +90,8 @@ export function usePrizeProgress() {
     manage: (target: ManageTarget, action: ManageAction) => apply(e => managePurchase(e, target, action)),
     restore: (target: ManageTarget) => apply(e => restoreStored(e, target)),
     fortify: () => apply(fortifyGarden),
+    inspect: () => apply(e => inspectFence(e)),
+    repair: () => apply(repairFence),
     wolf: () => apply(e => wolfVisit(e, Math.random(), Math.random())),
     clean: (id: number) => apply(e => cleanGardenMess(e, id)),
     sell: (target: number) => apply(e => sellPlant(e, target)),

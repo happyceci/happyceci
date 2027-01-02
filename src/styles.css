@@ -1938,3 +1938,23 @@ body {
 .mess-selected .mess-tap { outline: 2px dashed #8b663f; outline-offset: 1px; }
 .clean-mess { cursor: pointer; font: inherit; font-size: .85rem; font-weight: 800; color: #2e654d; background: #eefff7; padding: 7px 13px; border: 2px solid #81b7a0; border-radius: 10px; box-shadow: 0 2px #6da38d; }
 @media (prefers-reduced-motion: reduce) { .wolf-sprite { animation: none; left: 40%; } }
+
+.fence-care-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.repair-fence { font: inherit; font-size: .85rem; font-weight: 800; color: #68461b; border: 2px solid #b0803d; background: #ffe8ad; border-radius: 12px; padding: 9px 12px; cursor: pointer; box-shadow: 0 3px #b0803d; }
+.fence-hole { position: absolute; top: 5px; width: 50px; height: 67px; background: #a9d790; border: 5px dashed #5c7169; border-radius: 46% 43% 24% 35%; z-index: 2; transform: rotate(-7deg); box-shadow: inset 0 6px 8px #466e4a55; }
+
+.language-button-wrap { display: grid; justify-items: center; gap: 5px; margin: 17px auto 0; text-align: center; }
+.language-menu-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 45px; padding: 9px 17px; font: inherit; font-weight: 800; background: #fff9f0; color: #3b3331; border: 2px solid #ffffff; border-radius: 999px; cursor: pointer; box-shadow: 0 3px 10px #35313518; }
+.language-menu-button:hover { background: #fff; }
+.language-button-wrap small { font-size: .77rem; font-weight: 650; max-width: 270px; color: #443b38; }
+.language-shade { position: fixed; inset: 0; z-index: 15000; display: grid; place-items: center; padding: 14px; background: #302f495c; }
+.language-dialog { width: min(560px, 100%); max-height: min(86vh, 660px); display: flex; flex-direction: column; padding: 16px; background: #fffdf8; border: 3px solid #ded0ff; border-radius: 23px; box-shadow: 0 12px 45px #33245d30; color: #3b3344; }
+.language-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.language-dialog-header h2 { margin: 0; font-size: clamp(1.2rem, 4vw, 1.65rem); }
+.language-close { width: 42px; height: 42px; border: 0; background: #eee6fa; color: #4b3a63; border-radius: 50%; cursor: pointer; font: inherit; font-size: 1.55rem; }
+.language-search { flex: 0 0 auto; margin: 12px 0; width: 100%; padding: 11px 13px; border: 2px solid #e2dbed; border-radius: 12px; font: inherit; background: #fff; }
+.language-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; overflow: auto; padding: 2px; }
+.language-option { display: flex; align-items: center; justify-content: space-between; min-height: 45px; gap: 6px; text-align: start; padding: 9px 11px; background: #f6f3fc; color: #403652; border: 2px solid transparent; border-radius: 11px; cursor: pointer; font: inherit; overflow-wrap: anywhere; }
+.language-option:hover { background: #ece4fa; }
+.language-option.selected-language { border-color: #9a76db; background: #e9dbff; }
+.language-status { flex: 0 0 auto; margin: 0 0 8px; padding: 9px; background: #fff2cc; color: #674d22; border-radius: 10px; font-size: .8rem; }
