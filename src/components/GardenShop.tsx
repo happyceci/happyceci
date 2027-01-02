@@ -20,9 +20,13 @@ export function ExchangeControls({ economy, stars, exchange }: { economy: Econom
     {message && <div className="exchange-message" role="status">{message}</div>}
   </div>;
 }
+// Full-body artwork is shared by the shop, garden, and every following pet.
+function PetArt({ kind, grown = false, name = "" }: { kind: string; grown?: boolean; name?: string }) {
+  return <img className="pet-art" src={"/pets/" + kind + (grown ? "-adult" : "-baby") + ".webp"} alt={name} draggable={false} />;
+}
 export function ShopPet({ economy }: { economy: Economy }) {
   const pet = petInfo(economy, economy.activePet);
-  return pet && !economy.companionPet ? <span className="shop-pet-companion" role="img" aria-label={pet.name}>{pet.icon}</span> : null;
+  return pet && !economy.companionPet ? <span className="shop-pet-companion" role="img" aria-label={pet.name}><PetArt kind={pet.animalKind} grown={pet.grown} /></span> : null;
 }
 function useHungerClock(enabled: boolean) {
   const [now, setNow] = useState(0);
@@ -88,7 +92,7 @@ export function GardenFollower({ economy, clear, snack }: { economy: Economy; cl
     {hungry && !open && <button type="button" className="pet-hunger-bubble" aria-label={"Feed " + pet.name + " a strawberry"} onClick={feedNow}>🍓</button>}
     {flash > 0 && <span key={flash} className="pet-feed-feedback" role="status" aria-label="Pet fed, plus one">+1</span>}
     <button type="button" className="saved-pet-toggle garden-following-toggle" aria-label={"My pet: " + pet.name} aria-expanded={open} aria-controls={open ? "garden-follower-actions" : undefined} onClick={() => { setSnackError(""); setOpen(value => !value); }}>
-      <span role="img" aria-label={pet.name}>{pet.icon}</span>
+      <PetArt kind={pet.animalKind} grown={pet.grown} name={pet.name} />
     </button>
     {open && <div id="garden-follower-actions" className="saved-pet-actions garden-following-actions">
       {hungry ? <button type="button" className="care-feed-button" onClick={feedNow}>🍓 Feed pet ({strawberries})</button> : <span className="pet-full-label">Pet is full!</span>}
@@ -115,6 +119,7 @@ function activeItem(e: Economy, item: ShopItem) {
   return [e.activePet, e.activeCan, e.activeDecor].includes(item.id);
 }
 function ShopIcon({ item }: { item: ShopItem }) {
+  if (item.kind === "pet") return <span className="shop-item-icon"><PetArt kind={item.id} /></span>;
   if (item.kind === "pot") return <span aria-hidden="true" className="shop-pot-sample" style={{ "--pot-color": item.color } as CSSProperties} />;
   return <span className="shop-item-icon" aria-hidden="true">{item.icon}</span>;
 }
@@ -243,14 +248,14 @@ export function GardenScene({ economy, use, water, sell, sellPet, harvest, feed,
             <button className="garden-animal-tap" type="button" aria-label={"Select " + petLabel(economy, pet)} aria-pressed={selectedAnimal === pet.id}
               onClick={() => { setSelectedAnimal(selectedAnimal === pet.id ? null : pet.id); setSelected(null); }}>
               <span className="garden-pet-shadow" aria-hidden="true" />
-              <span className="garden-pet-steps" aria-hidden="true"><span className="garden-animal-body">{pet.icon}</span></span>
+              <span className="garden-pet-steps" aria-hidden="true"><span className="garden-animal-body"><PetArt kind={pet.animalKind} grown={pet.grown} /></span></span>
             </button>
             {isHungry(pet, now) && <button className="garden-hunger-bubble" type="button" aria-label={"Feed " + petLabel(economy, pet) + " a strawberry"} onClick={() => feedSnackNow(pet.id)}>🍓</button>}
             {fedAnimal === pet.id && feedFlash > 0 && <span key={feedFlash} className="garden-animal-plus" aria-hidden="true">+1</span>}
           </div>)}
         </div>}
         {animal && <div className="garden-animal-care">
-          <div className="garden-care-header"><span className="care-animal-icon" aria-hidden="true">{animal.icon}</span><div>
+          <div className="garden-care-header"><span className="care-animal-icon" aria-hidden="true"><PetArt kind={animal.animalKind} grown={animal.grown} /></span><div>
             <h2>{petLabel(economy, animal)}</h2>
             <div className="care-growth">{animal.grown ? "✨ Fully grown!" : "Growth: " + animal.growth + " / " + PET_MATURE}</div>
           </div><button className="care-close" type="button" aria-label="Close animal controls" onClick={() => setSelectedAnimal(null)}>×</button></div>

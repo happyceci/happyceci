@@ -1521,3 +1521,13 @@ body {
 .care-sell { min-height: 40px; white-space: nowrap; }
 .care-sell:disabled { background: #deded7; color: #74756c; border-color: #b7b7ae; box-shadow: none; cursor: default; }
 .care-sale-note { margin: 8px 0 0; font-size: .78rem; font-weight: 700; color: #806037; }
+
+/* Transparent full-body pet stickers, never cropped to a head. */
+.pet-art { display: block; object-fit: contain; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.shop-item-icon .pet-art { width: 80px; height: 80px; }
+.shop-pet-companion .pet-art { width: 1em; height: 1em; }
+.garden-animal-body .pet-art { width: calc(var(--pet-size) * .96); height: calc(var(--pet-size) * .96); }
+.care-animal-icon .pet-art { width: 62px; height: 62px; }
+.garden-following-toggle .pet-art { width: 100%; height: auto; max-height: clamp(70px, 14vh, 130px); filter: drop-shadow(0 4px 3px #0002); }
+.home-page:has(.studio-stage:target) .garden-following-toggle .pet-art { max-height: 54px; }
+@media (max-width: 720px) { .home-page:has(.studio-stage:target) .garden-following-toggle .pet-art { max-height: 38px; } }
