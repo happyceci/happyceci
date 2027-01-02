@@ -181,6 +181,21 @@ export function petInfo(e: Economy, id: string | null) {
   const grown = animal.growth >= PET_MATURE;
   return { ...item, ...(grown ? adultPets[item.id] : {}), id: animal.id, animalKind: animal.kind, growth: animal.growth, lastFed: animal.lastFed, grown };
 }
+export function sellPet(e: Economy, id: string): Change {
+  const pet = petInfo(e, id);
+  if (!hasGarden(e) || !pet) return fail(e, "Choose an animal in your garden first.");
+  const price = pet.price;
+  if (e.coins + price > MAX_COINS) return fail(e, "Spend some coins first so your wallet has room.");
+  const animals = e.animals.filter(animal => animal.id !== id);
+  const owned = { ...e.owned };
+  const remaining = animals.filter(animal => animal.kind === pet.animalKind).length;
+  if (remaining) owned[pet.animalKind] = remaining;
+  else delete owned[pet.animalKind];
+  const companionPet = e.companionPet === id ? null : e.companionPet;
+  const activePet = e.activePet === id ? companionPet : e.activePet;
+  return success({ ...e, coins: e.coins + price, animals, owned, companionPet, activePet, drawnPetHidden: !!companionPet },
+    pet.name + " returned to the shop. You got " + price + " coins back!");
+}
 export function salePrice(plant: GardenPlant) {
   return Math.round((shopItem(plant.kind)?.price ?? 0) * 1.5);
 }

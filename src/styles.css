@@ -1514,3 +1514,10 @@ body {
   bottom: auto;
   left: -10px;
 }
+
+/* Selling a pet returns its original purchase price to the wallet. */
+.care-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 11px; }
+.care-actions .care-follow { margin-top: 0; }
+.care-sell { min-height: 40px; white-space: nowrap; }
+.care-sell:disabled { background: #deded7; color: #74756c; border-color: #b7b7ae; box-shadow: none; cursor: default; }
+.care-sale-note { margin: 8px 0 0; font-size: .78rem; font-weight: 700; color: #806037; }

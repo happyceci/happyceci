@@ -165,10 +165,10 @@ export function ShopScene({ economy, buy, use }: { economy: Economy; buy: Buy; u
 }
 type GardenActions = {
   economy: Economy; use: Use; water: (id: number) => ActionResult;
-  sell: (id: number) => ActionResult; harvest: (id: number) => ActionResult;
+  sell: (id: number) => ActionResult; sellPet: (id: string) => ActionResult; harvest: (id: number) => ActionResult;
   feed: (id: string, food: string) => ActionResult; choose: (id: string) => ActionResult; snack: (id: string) => ActionResult; clear: () => ActionResult;
 };
-export function GardenScene({ economy, use, water, sell, harvest, feed, choose, snack, clear }: GardenActions) {
+export function GardenScene({ economy, use, water, sell, sellPet, harvest, feed, choose, snack, clear }: GardenActions) {
   const [selected, setSelected] = useState<number | null>(null);
   const [selectedAnimal, setSelectedAnimal] = useState<string | null>(null);
   const [feedFlash, setFeedFlash] = useState(0);
@@ -259,7 +259,15 @@ export function GardenScene({ economy, use, water, sell, harvest, feed, choose, 
             {foods.length ? foods.map(food => <button key={food.id} className="care-feed-button" type="button" onClick={() => { const result = feed(animal.id, food.id); show(result); if (result.ok) { setFedAnimal(animal.id); setFeedFlash(i => i + 1); } }}>Feed {food.icon} {food.name} <span>×{availableFood(economy, food.id)}</span></button>) :
               <p>Grow strawberries, carrots, corn or apples to help your animal grow bigger.</p>}
           </div>
-          {economy.companionPet === animal.id ? <button type="button" className="care-follow" onClick={() => show(clear())}>Return to garden</button> : <button type="button" className="care-follow" onClick={() => show(choose(animal.id))}>Use as pet</button>}
+          <div className="care-actions">
+            {economy.companionPet === animal.id ? <button type="button" className="care-follow" onClick={() => show(clear())}>Return to garden</button> : <button type="button" className="care-follow" onClick={() => show(choose(animal.id))}>Use as pet</button>}
+            <button type="button" className="plant-sale care-sell" disabled={economy.coins + animal.price > MAX_COINS} aria-label={"Sale pet for " + animal.price + " coins"} onClick={() => {
+              const result = sellPet(animal.id);
+              show(result);
+              if (result.ok) { setSelectedAnimal(null); setFedAnimal(null); setFeedFlash(0); }
+            }}>Sale pet <span>{coin} {animal.price}</span></button>
+          </div>
+          {economy.coins + animal.price > MAX_COINS && <p className="care-sale-note">Wallet full — spend some coins before selling your pet.</p>}
         </div>}
       </div>
       {message && <div role="status" className={"shop-message" + (messageOk ? "" : " shop-message-error")}>{message}</div>}
