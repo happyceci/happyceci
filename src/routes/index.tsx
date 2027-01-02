@@ -28,6 +28,23 @@ function Home() {
   const language = useGameLanguage();
   const prizes = usePrizeProgress();
   const economy = prizes.progress.economy;
+  const [ownerSignedIn, setOwnerSignedIn] = useState(false);
+  useEffect(() => {
+    let active = true;
+    let version = 0;
+    async function checkOwner() {
+      const check = ++version;
+      try {
+        const res = await fetch("/api/owner/status", {method:"POST",headers:{"Content-Type":"application/json"},body:"{}",credentials:"same-origin",cache:"no-store"});
+        if(active && version === check) setOwnerSignedIn(res.ok);
+      } catch { if(active && version === check) setOwnerSignedIn(false); }
+    }
+    void checkOwner();
+    window.addEventListener("pageshow",checkOwner);
+    window.addEventListener("hashchange",checkOwner);
+    return () => {active=false;window.removeEventListener("pageshow",checkOwner);window.removeEventListener("hashchange",checkOwner);};
+  }, []);
+
   const [savedPet, setSavedPet] = useState<string | null>(null);
   const [petMenuOpen, setPetMenuOpen] = useState(false);
   const [feedFlash, setFeedFlash] = useState(0);
@@ -320,6 +337,7 @@ function Home() {
           {hasGarden(economy) && <a className="game-choice" href="#my-garden">Garden</a>}
         </div>
         <LanguageButton language={language} />
+        {ownerSignedIn && <a href="/owner" className="language-menu-button" style={{position:"absolute",top:80,right:16,fontSize:"0.9rem",padding:"10px 14px",zIndex:20,whiteSpace:"nowrap",textDecoration:"none"}}>Owner dashboard</a>}
         {prizes.playerId && <small className="player-gift-info" style={{position:"absolute",bottom:12,left:"50%",transform:"translateX(-50%)",textAlign:"center",maxWidth:"90%",background:"#ffffffdc",padding:"6px 12px",borderRadius:12}}>Player ID: <span data-no-translate>{prizes.playerId.slice(0,8).toUpperCase()}</span> · The owner can send you game coins.</small>}
       </section>
       <section id="home" className="hero-stage">

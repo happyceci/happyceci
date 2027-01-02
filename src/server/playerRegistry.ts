@@ -45,6 +45,7 @@ export class Registry {
       return json({ ok: true });
     }
     if (!this.one("SELECT token_hash FROM owner_sessions WHERE token_hash=? AND expires>?", token, now)) return json({ error: "Please sign in as owner" }, 401);
+    if (action === "/status") return json({ ok: true });
     if (action === "/logout") {
       this.sql.exec("DELETE FROM owner_sessions WHERE token_hash=?", token);
       return json({ ok: true });

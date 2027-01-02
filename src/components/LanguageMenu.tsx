@@ -8,7 +8,7 @@ type TranslatorAPI = {
 type TextRecord = { original: string; rendered: string };
 type Phase = "ready" | "loading" | "working" | "limited";
 const STORAGE_KEY = "happyceci.language.v1";
-const CACHE_KEY = "happyceci.language-cache.v1";
+const CACHE_KEY = "happyceci.language-cache.v2";
 const translatedAttrs = ["aria-label", "aria-description", "title", "alt", "placeholder"];
 const skipSelector = "[data-no-translate], script, style, noscript, textarea, input, code, pre";
 const needsTranslation = (text: string) => /[A-Za-z]/.test(text) && !/^HAPPY CECI$/i.test(text) && !/^https?:\/\//.test(text);
@@ -157,7 +157,7 @@ export function useGameLanguage() {
     requestScan();
     if (lang === "en") { setPhase("ready"); if (fromClick) setOpen(false); return; }
     const api = (window as unknown as { Translator?: TranslatorAPI }).Translator;
-    if (!api) { setPhase("limited"); return; }
+    if (!api) { setPhase("limited"); if (fromClick) setOpen(false); return; }
     setProgress(0);
     setPhase("loading");
     try {
@@ -175,7 +175,7 @@ export function useGameLanguage() {
       requestScan();
       if (fromClick) setOpen(false);
     } catch {
-      if (version === epoch.current && mounted.current) setPhase("limited");
+      if (version === epoch.current && mounted.current) { setPhase("limited"); if (fromClick) setOpen(false); }
     }
   }
   useEffect(() => {
@@ -233,8 +233,8 @@ export function LanguageDialog({ language }: { language: LanguageController }) {
     <div className="language-dialog" role="dialog" aria-modal="true" aria-label={label("Choose a language")} onClick={event => event.stopPropagation()}>
       <div className="language-dialog-header"><h2>{label("Choose a language")}</h2><button type="button" className="language-close" aria-label={label("Close")} onClick={() => language.setOpen(false)}>×</button></div>
       <input ref={searchRef} className="language-search" value={query} onChange={event => setQuery(event.target.value)} placeholder={label("Search languages")} aria-label={label("Search languages")} />
-      {language.phase === "loading" && <div className="language-status" role="status">Downloading language pack… {language.progress}%</div>}
-      {language.phase === "limited" && <div className="language-status" role="status">Full translation needs a supported Chrome browser and its language pack. Common menus may still be translated.</div>}
+      {language.phase === "loading" && <div className="language-status" role="status">{label("Loading language…")} {language.progress}%</div>}
+      {language.phase === "limited" && <div className="language-status" role="status">{label("Some translations need a browser language pack.")}</div>}
       <div className="language-list">
         {matches.map(([code, native]) => <button key={code} type="button" className={"language-option" + (code === language.code ? " selected-language" : "")} aria-pressed={code === language.code} onClick={() => language.choose(code)}>
           <strong lang={code}>{native}</strong>{code === language.code && <span aria-hidden="true">✓</span>}

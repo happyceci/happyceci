@@ -1,3 +1,7 @@
+import { extraTranslation } from "./extraGameLanguages";
+import { extraNavigation } from "./extraNavigation";
+import { helpTranslation } from "./helpLanguages";
+import { quizTranslation } from "./quizLanguages";
 export const gameLanguages = [
   ["en", "English"], ["zh", "简体中文"], ["zh-Hant", "繁體中文"], ["th", "ไทย"],
   ["es", "Español"], ["fr", "Français"], ["ja", "日本語"], ["ko", "한국어"],
@@ -79,15 +83,28 @@ const rows = [
 ] as const;
 const table = new Map<string, readonly string[]>();
 for (const row of rows) table.set(row[0].toLowerCase(), row.slice(1));
-export function bundledTranslation(source: string, code: string): string | undefined {
+function exact(source: string, code: string): string | undefined {
   const index = columns.indexOf(code);
-  if (index < 0) return undefined;
-  const direct = table.get(source.toLowerCase())?.[index];
+  return (index >= 0 ? table.get(source.toLowerCase())?.[index] : undefined) ?? extraTranslation(source, code) ?? extraNavigation(source, code) ?? quizTranslation(source, code) ?? helpTranslation(source, code);
+}
+export function bundledTranslation(source: string, code: string): string | undefined {
+  if (code === "en") return source;
+  const direct = exact(source, code);
   if (direct) return direct;
-  // Preserve numbers/emoji in common labels (e.g. a Sale button with its price).
+  // React may split text around icons, punctuation, or numbers; preserve those parts.
+  const leading = source.match(/^([^\p{L}\p{N}]+)(.+)$/u);
+  if (leading) {
+    const value = exact(leading[2], code) ?? bundledTranslation(leading[2], code);
+    if(value) return leading[1]+value;
+  }
+  const split = source.match(/^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*?)$/u);
+  if (split && (split[1] || split[3])) {
+    const value = exact(split[2],code);
+    if(value) return split[1]+value+split[3];
+  }
   const suffix = source.match(/^(.*?)(\s*\([\d\s/]+\)|\s+[\d]+)$/);
   if (suffix) {
-    const base = table.get(suffix[1].toLowerCase())?.[index];
+    const base = exact(suffix[1],code);
     if (base) return base + suffix[2];
   }
   return undefined;

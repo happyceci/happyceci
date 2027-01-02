@@ -6,7 +6,7 @@ export type PlayerBindings = { PLAYERS?: { idFromName(name: string): unknown; ge
 const OWNER_HASH = "b99f03fb222aa172e37e75f005bae7f4f90c958594034ec1346655e854b22cfb";
 const PLAYER_COOKIE = "__Host-happyceci_player";
 const OWNER_COOKIE = "__Host-happyceci_owner";
-const actions = new Set(["list", "grant", "name", "logout"]);
+const actions = new Set(["list", "grant", "name", "logout", "status"]);
 async function hash(text: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
