@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { catalog, hasGarden, hasBloom, shopItem, purchaseBlock, repeatable, MAX_COINS, STAR_VALUE, MATURE, PET_MATURE, DRAGON_HELP_INTERVAL, gardenDragons, petInfo, availableFood, cravingInfo, cravings, isHungry, decorationsPlaced, managedItem, GARDEN_PROTECTION_PRICE, WOLF_WARNING_MS, WOLF_MIN_WAIT_MS, WOLF_MAX_WAIT_MS, messInfo, fenceHoleSlots, type ManageAction, type ManageTarget, type ShopItem, type Economy, type ActionResult, type DragonWork } from "./shopEconomy";
+import { catalog, hasGarden, hasBloom, shopItem, purchaseBlock, repeatable, MAX_COINS, STAR_VALUE, MATURE, PET_MATURE, DRAGON_HELP_INTERVAL, gardenDragons, petInfo, availableFood, cravingInfo, cravings, isHungry, decorationsPlaced, managedItem, plantSalePayout, GARDEN_PROTECTION_PRICE, WOLF_WARNING_MS, WOLF_MIN_WAIT_MS, WOLF_MAX_WAIT_MS, messInfo, fenceHoleSlots, type ManageAction, type ManageTarget, type ShopItem, type Economy, type ActionResult, type DragonWork } from "./shopEconomy";
 
 type Buy = (id: string) => ActionResult;
 type Use = (id: string, target?: number) => ActionResult;
@@ -40,6 +40,8 @@ function useManageMenu(economy: Economy, manage: Manage) {
   const [error, setError] = useState("");
   const dialogRef = useRef<HTMLDivElement>(null);
   const info = target && managedItem(economy, target);
+  const isPlantSale = target?.kind === "plant";
+  const payout = info ? isPlantSale ? plantSalePayout(economy.coins, info.price) : info.price : 0;
   function open(value: ManageTarget) { setError(""); setTarget(value); }
   function close() { setTarget(null); setError(""); }
   useEffect(() => {
@@ -71,11 +73,11 @@ function useManageMenu(economy: Economy, manage: Manage) {
       {target?.kind === "item" && target.id === "garden" && <p>Your plants, animals and tools will stay safe.</p>}
       <div className="manage-actions">
         <button type="button" className="care-follow" disabled={info.stored} onClick={() => act("take")}>Take away</button>
-        <button type="button" className="plant-sale" disabled={!!info.saleBlocked || economy.coins + info.price > MAX_COINS} onClick={() => act("sale")}>Sale <span>{coin} {info.price}</span></button>
+        <button type="button" className="plant-sale" disabled={!!info.saleBlocked || (!isPlantSale && economy.coins + info.price > MAX_COINS)} onClick={() => act("sale")}>Sale <span>{coin} {payout}</span></button>
       </div>
       {info.stored && <p>Already put away in your bag.</p>}
       {info.saleBlocked && <p>{info.saleBlocked}</p>}
-      {economy.coins + info.price > MAX_COINS && <p>Your wallet is full.</p>}
+      {economy.coins + info.price > MAX_COINS && <p>{isPlantSale ? payout === 0 ? "Your wallet is full. Selling removes this plant but gives no coins." : "This plant is worth " + info.price + " coins. Only " + payout + " coins fit in your wallet." : "Your wallet is full."}</p>}
       {error && <p role="status">{error}</p>}
     </div>
   </div>;

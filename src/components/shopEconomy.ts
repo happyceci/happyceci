@@ -300,16 +300,19 @@ export function releaseBird(e: Economy, id: string): Change {
 export function salePrice(plant: GardenPlant) {
   return Math.round((shopItem(plant.kind)?.price ?? 0) * (plant.growth >= MATURE ? 1.5 : 1));
 }
+export function plantSalePayout(balance: number, price: number) {
+  return Math.max(0, Math.min(price, MAX_COINS - balance));
+}
 export function sellPlant(e: Economy, target: number): Change {
   const plant = e.plants.find(p => p.id === target);
   if (!plant) return fail(e, "Select a plant first.");
   if (!e.gardenReady && plant.growth < MATURE && e.plants.length === 1) return fail(e, "Grow your first flower before selling it.");
   const price = salePrice(plant);
-  if (e.coins + price > MAX_COINS) return fail(e, "Spend some coins first so your wallet has room.");
+  const payout = plantSalePayout(e.coins, price);
   const owned = { ...e.owned };
   if (plant.pot) owned[plant.pot] = (owned[plant.pot] || 0) + 1;
-  return success({ ...e, gardenReady: e.gardenReady || plant.growth >= MATURE, coins: e.coins + price, owned, plants: e.plants.filter(p => p.id !== target) },
-    "Sold " + shopItem(plant.kind)?.name + " for " + price + " coins!");
+  return success({ ...e, gardenReady: e.gardenReady || plant.growth >= MATURE, coins: Math.min(MAX_COINS, e.coins + payout), owned, plants: e.plants.filter(p => p.id !== target) },
+    "Sold " + shopItem(plant.kind)?.name + " for " + payout + " coins!" + (payout < price ? " Your wallet is full." : ""));
 }
 export function harvestPlant(e: Economy, target: number): Change {
   const plant = e.plants.find(p => p.id === target);
@@ -448,7 +451,7 @@ export function managePurchase(e: Economy, target: ManageTarget, action: ManageA
   const info = managedItem(e, target);
   if (!info) return fail(e, "This item is no longer available.");
   if (action === "sale" && info.saleBlocked) return fail(e, info.saleBlocked);
-  if (action === "sale" && e.coins + info.price > MAX_COINS) return fail(e, "Spend some coins first so your wallet has room.");
+  if (action === "sale" && target.kind !== "plant" && e.coins + info.price > MAX_COINS) return fail(e, "Spend some coins first so your wallet has room.");
   if (action === "take" && info.stored) return fail(e, "This item is already in your bag.");
   if (target.kind === "plant") {
     if (action === "sale") return sellPlant(e, target.id);
