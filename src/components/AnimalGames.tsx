@@ -1,3 +1,4 @@
+import { gameStorageKey } from "./accountStorage";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { drawingPrizes, drawingPrize, isMoldTool, type PrizeTool } from "./prizeCatalog";
 
@@ -22,10 +23,10 @@ function earnedStars(progress: Pick<PrizeProgress, "claimed" | "downgraded">) {
 }
 function readProgress(): PrizeProgress {
   try {
-    const stored = localStorage.getItem(prizeKey);
+    const stored = localStorage.getItem(gameStorageKey(prizeKey));
     if (stored === null) {
       // Record the starting balance once, before the player spends anything.
-      localStorage.setItem(prizeKey, JSON.stringify(emptyProgress));
+      localStorage.setItem(gameStorageKey(prizeKey), JSON.stringify(emptyProgress));
       return emptyProgress;
     }
     const data = JSON.parse(stored);
@@ -50,7 +51,7 @@ export function usePrizeProgress() {
     }
     load();
     function onStorage(event: StorageEvent) {
-      if (event.key === prizeKey || event.key === null) load();
+      if (event.key === gameStorageKey(prizeKey) || event.key === null) load();
     }
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -82,7 +83,7 @@ export function usePrizeProgress() {
         if (amount || latest.ownerGift?.playerId !== gift.id || latest.ownerGift.credited !== credited) {
           const next = {...latest, ownerGift:{playerId:gift.id,credited}, economy:{...latest.economy,coins:latest.economy.coins+amount}};
           // Persist before acknowledging; reloads never add the same gift twice.
-          localStorage.setItem(prizeKey, JSON.stringify(next));
+          localStorage.setItem(gameStorageKey(prizeKey), JSON.stringify(next));
           current.current = next;
           setProgress(next);
           if(amount) {
@@ -116,7 +117,7 @@ export function usePrizeProgress() {
   function update(next: PrizeProgress) {
     current.current = next;
     setProgress(next);
-    try { localStorage.setItem(prizeKey, JSON.stringify(next)); } catch { /* Keep progress for this visit. */ }
+    try { localStorage.setItem(gameStorageKey(prizeKey), JSON.stringify(next)); } catch { /* Keep progress for this visit. */ }
   }
   function win(game: "guess" | "match", mistakes: number): WinOutcome {
     const latest = current.current;
@@ -317,7 +318,7 @@ function validIds(value: unknown): number[] {
 function nextGuessRound(): GuessQuestion[] {
   let history = sessionHistory;
   try {
-    const saved = localStorage.getItem(guessHistoryKey);
+    const saved = localStorage.getItem(gameStorageKey(guessHistoryKey));
     if (saved) {
       const value = JSON.parse(saved);
       if (Array.isArray(value.remaining) && Array.isArray(value.last)) {
@@ -338,7 +339,7 @@ function nextGuessRound(): GuessQuestion[] {
     remaining = [...first, ...later];
   }
   sessionHistory = { remaining, last: selected };
-  try { localStorage.setItem(guessHistoryKey, JSON.stringify(sessionHistory)); } catch { /* Session fallback. */ }
+  try { localStorage.setItem(gameStorageKey(guessHistoryKey), JSON.stringify(sessionHistory)); } catch { /* Session fallback. */ }
   return selected.map((answer) => ({
     clue: animals[answer].clue,
     answer,

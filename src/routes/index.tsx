@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { accountStorageKey, gameStorageKey } from "../components/accountStorage";
 import { PetStudio } from "../components/PetStudio";
 import { LanguageButton, LanguageDialog, useGameLanguage } from "../components/LanguageMenu";
 import { AnimalGames, PrizeChest, usePrizeProgress } from "../components/AnimalGames";
@@ -29,6 +30,29 @@ function Home() {
   const prizes = usePrizeProgress();
   const economy = prizes.progress.economy;
   const [ownerSignedIn, setOwnerSignedIn] = useState(false);
+  const [playerAccount, setPlayerAccount] = useState<{enabled:boolean;required:boolean;signedIn:boolean}>({enabled:false,required:false,signedIn:false});
+  useEffect(()=>{
+    let active=true;
+    async function checkAccount(){
+      try{
+        const res=await fetch("/api/account/config",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}",credentials:"same-origin",cache:"no-store"});
+        if(!res.ok||!active)return;
+        const data=await res.json();
+        setPlayerAccount(data);
+        const saved=localStorage.getItem(accountStorageKey);
+        if(data.signedIn&&data.accountId&&saved!==data.accountId){localStorage.setItem(accountStorageKey,data.accountId);location.reload();}
+        if(!data.signedIn&&saved){localStorage.removeItem(accountStorageKey);location.reload();}
+        if(data.required&&!data.signedIn&&!ownerSignedIn){
+          const owner=await fetch("/api/owner/status",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}",credentials:"same-origin",cache:"no-store"});
+          if(!owner.ok&&active)location.replace("/login");
+        }
+      }catch{/* The game remains playable when optional account services are offline. */}
+    }
+    void checkAccount();
+    const timer=window.setInterval(checkAccount,30000);
+    window.addEventListener("pageshow",checkAccount);
+    return()=>{active=false;window.clearInterval(timer);window.removeEventListener("pageshow",checkAccount);};
+  },[]);
   useEffect(() => {
     let active = true;
     let version = 0;
@@ -59,8 +83,8 @@ function Home() {
     let active = true;
     const revision = petRevision.current;
     try {
-      const pet = localStorage.getItem(petStorageKey);
-      const legacy = localStorage.getItem(legacyPetStorageKey);
+      const pet = localStorage.getItem(gameStorageKey(petStorageKey));
+      const legacy = localStorage.getItem(gameStorageKey(legacyPetStorageKey));
       if (pet?.startsWith("data:image/png;base64,")) {
         setSavedPet(pet);
       } else if (legacy?.startsWith("data:image/png;base64,")) {
@@ -69,8 +93,8 @@ function Home() {
           if (!active || petRevision.current !== revision) return;
           setSavedPet(upgraded);
           try {
-            localStorage.setItem(petStorageKey, upgraded);
-            localStorage.removeItem(legacyPetStorageKey);
+            localStorage.setItem(gameStorageKey(petStorageKey), upgraded);
+            localStorage.removeItem(gameStorageKey(legacyPetStorageKey));
           } catch {
             // Keep showing the upgraded drawing even if storage is full.
           }
@@ -80,7 +104,7 @@ function Home() {
       // The app still works if the browser blocks local storage.
     }
     function onStorage(event: StorageEvent) {
-      if (event.key !== petStorageKey && event.key !== null) return;
+      if (event.key !== gameStorageKey(petStorageKey) && event.key !== null) return;
       petRevision.current++;
       setSavedPet(event.newValue?.startsWith("data:image/png;base64,") ? event.newValue : null);
       setPetMenuOpen(false);
@@ -191,8 +215,8 @@ function Home() {
     setPetMenuOpen(false);
     setFeedFlash(0);
     try {
-      localStorage.setItem(petStorageKey, pet);
-      localStorage.removeItem(legacyPetStorageKey);
+      localStorage.setItem(gameStorageKey(petStorageKey), pet);
+      localStorage.removeItem(gameStorageKey(legacyPetStorageKey));
       return true;
     } catch {
       return false;
@@ -205,8 +229,8 @@ function Home() {
     setPetMenuOpen(false);
     setFeedFlash(0);
     try {
-      localStorage.removeItem(legacyPetStorageKey);
-      localStorage.removeItem(petStorageKey);
+      localStorage.removeItem(gameStorageKey(legacyPetStorageKey));
+      localStorage.removeItem(gameStorageKey(petStorageKey));
     } catch {
       // The companion is still removed from the current session.
     }
@@ -337,6 +361,7 @@ function Home() {
           {hasGarden(economy) && <a className="game-choice" href="#my-garden">Garden</a>}
         </div>
         <LanguageButton language={language} />
+        {playerAccount.enabled && (playerAccount.signedIn ? <a className="language-menu-button" href="/account">My account</a> : <a className="language-menu-button" href="/login">Sign in</a>)}
         {ownerSignedIn && <a href="/owner" className="language-menu-button" style={{position:"absolute",top:80,right:16,fontSize:"0.9rem",padding:"10px 14px",zIndex:20,whiteSpace:"nowrap",textDecoration:"none"}}>Owner dashboard</a>}
         {prizes.playerId && <small className="player-gift-info" style={{position:"absolute",bottom:12,left:"50%",transform:"translateX(-50%)",textAlign:"center",maxWidth:"90%",background:"#ffffffdc",padding:"6px 12px",borderRadius:12}}>Player ID: <span data-no-translate>{prizes.playerId.slice(0,8).toUpperCase()}</span> · The owner can send you game coins.</small>}
       </section>
@@ -347,7 +372,8 @@ function Home() {
             Start <span aria-hidden="true">→</span>
           </a>
           <LanguageButton language={language} />
-          <small style={{display:"block",marginTop:12,maxWidth:380,lineHeight:1.4}}>An anonymous player ID and recent activity let the owner send you game coins. No real names are collected.</small>
+          {playerAccount.enabled && (playerAccount.signedIn ? <a className="language-menu-button" href="/account">My account</a> : <a className="language-menu-button" href="/login">Sign in</a>)}
+          <small style={{display:"block",marginTop:12,maxWidth:380,lineHeight:1.4}}>{playerAccount.enabled ? "Your email is private to you and the game owner. Other players cannot see it." : "An anonymous player ID and recent activity let the owner send you game coins. No real names are collected."}</small>
         </div>
       </section>
       {prizes.giftNotice > 0 && <div role="status" style={{position:"fixed",top:82,left:"50%",transform:"translateX(-50%)",zIndex:1000,background:"#258245",color:"white",borderRadius:20,padding:"12px 20px",fontWeight:800,boxShadow:"0 4px 16px #0003"}}>You received {prizes.giftNotice} game coins! 🪙</div>}

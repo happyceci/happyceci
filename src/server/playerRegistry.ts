@@ -1,4 +1,5 @@
-// The registry deliberately stores no real names, IP addresses, location or browsing history.
+// Player emails, when registered, are visible only to the signed-in owner.
+import { AccountRegistry } from "./accountRegistry";
 export type Sql = { exec(query: string, ...args: (string | number | null)[]): Iterable<Record<string, unknown>> };
 const DAY = 86400000;
 const LIMIT = 9000;
@@ -8,37 +9,44 @@ function json(value: unknown, status = 200) {
   return Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
 }
 export class Registry {
+  private accounts: AccountRegistry;
   constructor(private sql: Sql) {
     sql.exec("CREATE TABLE IF NOT EXISTS players (token_hash TEXT PRIMARY KEY, id TEXT UNIQUE NOT NULL, nickname TEXT NOT NULL DEFAULT '', last_seen INTEGER NOT NULL, total_sent INTEGER NOT NULL DEFAULT 0, credited INTEGER NOT NULL DEFAULT 0)");
     sql.exec("CREATE INDEX IF NOT EXISTS players_seen ON players(last_seen)");
     sql.exec("CREATE TABLE IF NOT EXISTS owner_sessions (token_hash TEXT PRIMARY KEY, expires INTEGER NOT NULL)");
+    this.accounts = new AccountRegistry(sql);
   }
   private one(query: string, ...args: (string | number | null)[]) {
     return Array.from(this.sql.exec(query, ...args))[0];
   }
   private prune(now: number) {
-    this.sql.exec("DELETE FROM players WHERE last_seen < ? AND total_sent = credited", now - 30 * DAY);
-    this.sql.exec("DELETE FROM players WHERE last_seen < ?", now - 90 * DAY);
+    this.sql.exec("DELETE FROM players WHERE last_seen < ? AND total_sent = credited AND id NOT IN (SELECT player_id FROM accounts)", now - 30 * DAY);
+    this.sql.exec("DELETE FROM players WHERE last_seen < ? AND id NOT IN (SELECT player_id FROM accounts)", now - 90 * DAY);
     this.sql.exec("DELETE FROM owner_sessions WHERE expires <= ?", now);
   }
   async fetch(request: Request) {
     const action = new URL(request.url).pathname;
     const b = await request.json() as Record<string, unknown>;
+    if(action.startsWith("/account/")) return this.accounts.handle(action,b);
     const now = Date.now();
     const token = typeof b.token === "string" && tokenPattern.test(b.token) ? b.token : "";
-    if (!token) return json({ error: "Invalid session" }, 401);
     if (action === "/pulse") {
-      let player = this.one("SELECT id, total_sent, credited FROM players WHERE token_hash = ?", token);
+      const accountId = this.accounts.playerForToken(b.accountToken,now);
+      if(b.requireAccount && !accountId) return json({error:"Please sign in."},401);
+      if(!accountId&&!token) return json({error:"Invalid session"},401);
+      let player = accountId ? this.one("SELECT id,total_sent,credited FROM players WHERE id=?",accountId) : this.one("SELECT p.id,p.total_sent,p.credited FROM players p LEFT JOIN accounts a ON p.id=a.player_id WHERE p.token_hash=? AND a.player_id IS NULL", token);
       if (!player) {
+        if(accountId||this.one("SELECT id FROM players WHERE token_hash=?",token)) return json({error:"Please sign in."},401);
         this.prune(now);
         this.sql.exec("INSERT INTO players(token_hash,id,last_seen) VALUES(?,?,?)", token, crypto.randomUUID(), now);
         player = this.one("SELECT id,total_sent,credited FROM players WHERE token_hash = ?", token);
       }
       const ack = Number.isSafeInteger(b.ack) && b.id === player.id ? Math.max(Number(player.credited), Math.min(Number(player.total_sent), Number(b.ack))) : Number(player.credited);
-      this.sql.exec("UPDATE players SET last_seen=?, credited=? WHERE token_hash=?", now, ack, token);
+      this.sql.exec("UPDATE players SET last_seen=?, credited=? WHERE id=?", now, ack, String(player.id));
       // The player's own response NEVER contains the owner-only nickname.
       return json({ id: player.id, totalSent: player.total_sent, credited: ack });
     }
+    if (!token) return json({ error: "Invalid session" }, 401);
     if (action === "/session") {
       this.prune(now);
       this.sql.exec("INSERT INTO owner_sessions(token_hash,expires) VALUES(?,?)", token, now + SESSION_MS);
@@ -52,7 +60,7 @@ export class Registry {
     }
     if (action === "/list") {
       this.prune(now);
-      const players = Array.from(this.sql.exec("SELECT id,nickname,last_seen AS lastSeen,(total_sent-credited) AS pending FROM players ORDER BY last_seen DESC LIMIT 1000"));
+      const players = Array.from(this.sql.exec("SELECT p.id,p.nickname,p.last_seen AS lastSeen,(p.total_sent-p.credited) AS pending,a.email FROM players p LEFT JOIN accounts a ON a.player_id=p.id ORDER BY (a.email IS NOT NULL) DESC,p.last_seen DESC LIMIT 1000"));
       return json({ players, now });
     }
     if (action === "/name" || action === "/grant") {

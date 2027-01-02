@@ -21,5 +21,8 @@
         "PlayerRegistry"
       ]
     }
-  ]
+  ],
+  "vars": {
+    "REQUIRE_EMAIL_LOGIN": "true"
+  }
 }
