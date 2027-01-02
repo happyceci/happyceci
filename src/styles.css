@@ -1179,7 +1179,6 @@ body {
 .water-button { background: #56a3dc; box-shadow: 0 3px 0 #3779aa; min-height: 37px; padding: 8px; font-size: .88rem; }
 .water-button:disabled { background: #ffed9b; color: #8a661a; }
 .garden-decoration { position: absolute; top: 47px; right: 22px; font-size: 3rem; z-index: 1; pointer-events: none; }
-.garden-fairy-lights { animation: bloom-glow 2s infinite; }
 .garden-landscape .shop-pet-companion { position: static; display: inline-block; font-size: 3.6rem; margin: 18px 0 0; }
 .garden-landscape + .shop-message { margin-top: 18px; }
 .garden-bag { background: #fffdf4; border: 2px solid #c9dca7; border-radius: 21px; margin-top: 18px; padding: 17px; }
@@ -1217,7 +1216,7 @@ body {
   .my-garden-heading { align-items: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .plant-growth-3, .plant-grown .plant-display::before, .plant-sparkles, .shop-pet-companion, .garden-fairy-lights { animation: none; opacity: 1; }
+  .plant-growth-3, .plant-grown .plant-display::before, .plant-sparkles, .shop-pet-companion { animation: none; opacity: 1; }
 }
 
 
@@ -1891,3 +1890,51 @@ body {
 .manage-actions button:disabled { opacity: .5; cursor: default; }
 .placed-garden-decorations { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 18px; padding: 6px 10px; margin: 3px 0 10px; }
 .placed-garden-decorations .garden-decoration { position: relative; top: auto; right: auto; font-size: 3rem; line-height: 1.1; }
+
+/* Wolves only visit unprotected gardens while the player is present. */
+.garden-protection-bar {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap; padding: 12px 15px; margin: 0 0 12px;
+  border: 2px solid #a9c68b; border-radius: 17px; background: #f6ffe7; color: #365d2b;
+}
+.garden-protection-status { display: grid; gap: 4px; flex: 1; min-width: 118px; }
+.garden-protection-status strong { font-size: 1rem; }
+.garden-protection-status span { font-size: .79rem; font-weight: 600; line-height: 1.35; }
+.strengthen-garden {
+  display: grid; gap: 3px; justify-items: center; cursor: pointer; padding: 9px 12px;
+  font: inherit; font-weight: 800; font-size: .85rem; color: #fff; background: #477e39;
+  border: 2px solid #2c6126; box-shadow: 0 3px #2c6126; border-radius: 12px;
+}
+.strengthen-garden span:last-child { font-size: .85rem; font-variant-numeric: tabular-nums; }
+.strengthen-garden:disabled { background: #c4c9ba; color: #666f60; border-color: #9da595; box-shadow: none; cursor: default; }
+.wolf-warning-bar { position: sticky; top: 52px; z-index: 8; background: #fff0d4; border-color: #d59548; color: #7a451d; box-shadow: 0 4px 12px #754e2527; }
+.fortified-garden { border-color: #6e9473; }
+.fortified-garden .garden-fence {
+  height: 83px; background: repeating-linear-gradient(90deg,#8e9f9d 0 18px,#697d7b 18px 23px,transparent 23px 36px);
+  border-bottom: 9px solid #677c74; border-top: 4px solid #576e65;
+}
+.fortified-garden .garden-fence::before, .fortified-garden .garden-fence::after {
+  height: 9px; background: #728f87; box-shadow: 0 2px #536963;
+}
+.wolf-visit { position: relative; height: clamp(98px, 14vw, 152px); overflow: hidden; pointer-events: none; z-index: 4; }
+.wolf-sprite {
+  position: absolute; height: 100%; width: auto; object-fit: contain;
+  filter: drop-shadow(0 5px 3px #28432d40); animation: wolf-prowl 12s linear forwards;
+}
+@keyframes wolf-prowl {
+  0% { left: 100%; transform: translateY(0); }
+  18% { left: 54%; transform: translateY(-4px); }
+  40% { left: 7%; transform: translateY(0); }
+  48% { left: 7%; transform: scaleX(-1); }
+  82% { left: 62%; transform: scaleX(-1) translateY(-4px); }
+  100% { left: 100%; transform: scaleX(-1); }
+}
+.garden-mess-area { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-evenly; gap: 8px 14px; margin: 8px 0 16px; min-height: 68px; }
+.garden-mess-spot { position: relative; display: grid; justify-items: center; gap: 3px; min-width: 78px; }
+.mess-tap { cursor: pointer; display: grid; place-items: center; width: 78px; height: 66px; font: inherit; font-size: 2.3rem; background: transparent; border: 0; border-radius: 15px; touch-action: manipulation; }
+.mess-mud .mess-tap { background: radial-gradient(ellipse at center,#80552e70 0 45%, transparent 68%); }
+.mud-pawprints { color: #634327; opacity: .9; filter: sepia(1); transform: rotate(-25deg); font-size: 2.05rem; }
+.mess-trash .mess-tap { color: #65584b; transform: rotate(-12deg); }
+.mess-selected .mess-tap { outline: 2px dashed #8b663f; outline-offset: 1px; }
+.clean-mess { cursor: pointer; font: inherit; font-size: .85rem; font-weight: 800; color: #2e654d; background: #eefff7; padding: 7px 13px; border: 2px solid #81b7a0; border-radius: 10px; box-shadow: 0 2px #6da38d; }
+@media (prefers-reduced-motion: reduce) { .wolf-sprite { animation: none; left: 40%; } }

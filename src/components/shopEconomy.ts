@@ -4,6 +4,17 @@ export const STAR_VALUE = 100;
 export const MATURE = 3;
 export const PET_MATURE = 3;
 export const HUNGER_INTERVAL = 60_000;
+export const GARDEN_PROTECTION_PRICE = 500;
+export const WOLF_WARNING_MS = 12_000;
+export const WOLF_MIN_WAIT_MS = 65_000;
+export const WOLF_MAX_WAIT_MS = 125_000;
+export const messKinds = ["mud", "leaves", "trash"] as const;
+export type GardenMess = { id: number; kind: typeof messKinds[number] };
+export const messInfo = {
+  mud: { icon: "🟤", name: "Muddy paw prints" },
+  leaves: { icon: "🍂", name: "Scattered leaves" },
+  trash: { icon: "🧻", name: "Scattered rubbish" },
+} as const;
 
 type Kind = "garden" | "pet" | "plant" | "pot" | "can" | "supply" | "tool" | "decor";
 export type ShopItem = {
@@ -43,7 +54,6 @@ export const catalog: ShopItem[] = [
   { id: "gold-can", name: "Golden watering can", icon: "✨", kind: "can", price: 950, rarity: "Legendary", description: "Grow three steps with each watering.", boost: 3 },
   { id: "birdhouse", name: "Birdhouse", icon: "🐦", kind: "decor", price: 250, rarity: "Uncommon", description: "Welcome birds to your wooden birdhouse and adopt a little bird for free." },
   { id: "gnome", name: "Garden gnome", icon: "🧙", kind: "decor", price: 450, rarity: "Rare", description: "A friendly garden decoration." },
-  { id: "lights", name: "Fairy lights", icon: "✨", kind: "decor", price: 700, rarity: "Epic", description: "Add a magical sparkle to your garden." },
 ];
 export function shopItem(id: string | null) { return catalog.find(item => item.id === id); }
 export type GardenPlant = { id: number; kind: string; growth: number; pot: string; tilled: boolean; stored?: boolean };
@@ -65,11 +75,11 @@ export function cravingInfo(food: Craving) { return cravingDetails[food]; }
 export type Economy = {
   coins: number; spentStars: number; owned: Record<string, number>; plants: GardenPlant[];
   activePet: string | null; activeCan: string | null; activeDecor: string | null; placedDecor?: string[]; nextPlantId: number;
-  gardenReady: boolean; gardenStored?: boolean; food: Record<string, number>; animals: GardenAnimal[]; companionPet: string | null; drawnPetHidden: boolean;
+  gardenReady: boolean; gardenStored?: boolean; gardenFortified?: boolean; gardenMess?: GardenMess[]; nextMessId?: number; food: Record<string, number>; animals: GardenAnimal[]; companionPet: string | null; drawnPetHidden: boolean;
 };
 export type ActionResult = { ok: boolean; message: string };
 type Change = ActionResult & { next: Economy };
-export const emptyEconomy: Economy = { coins: STARTING_COINS, spentStars: 0, owned: {}, plants: [], activePet: null, activeCan: null, activeDecor: null, nextPlantId: 1, gardenReady: false, food: {}, animals: [], companionPet: null, drawnPetHidden: false };
+export const emptyEconomy: Economy = { coins: STARTING_COINS, spentStars: 0, owned: {}, plants: [], activePet: null, activeCan: null, activeDecor: null, nextPlantId: 1, gardenReady: false, gardenFortified: false, gardenMess: [], nextMessId: 1, food: {}, animals: [], companionPet: null, drawnPetHidden: false };
 const starter = (): GardenPlant => ({ id: 1, kind: "daisy", growth: 0, pot: "", tilled: false });
 const clampInt = (value: unknown, max: number) => typeof value === "number" && Number.isSafeInteger(value) ? Math.max(0, Math.min(value, max)) : 0;
 export function decorationsPlaced(e: Economy): string[] {
@@ -128,9 +138,19 @@ export function readEconomy(value: unknown, earnedStars: number): Economy {
   }
   const placedDecor = Array.isArray(data.placedDecor) ? [...new Set(data.placedDecor.filter(id => typeof id === "string" && active(id, "decor")))] : data.activeDecor && active(data.activeDecor, "decor") ? [data.activeDecor] : [];
   const petId = (id: unknown) => typeof id === "string" && animals.some(pet => pet.id === id && !pet.stored) ? id : null;
-  return { gardenReady: data.gardenReady === true || plants.some(p => p.growth >= MATURE), gardenStored: !!owned.garden && data.gardenStored === true,
+  const gardenMess: GardenMess[] = [];
+  const messIds = new Set<number>();
+  if (Array.isArray(data.gardenMess)) for (const mess of data.gardenMess) {
+    if (!mess || !Number.isSafeInteger(mess.id) || mess.id < 1 || messIds.has(mess.id) || !messKinds.some(kind => kind === mess.kind)) continue;
+    messIds.add(mess.id); gardenMess.push({ id: mess.id, kind: mess.kind });
+    if (gardenMess.length >= 36) break;
+  }
+  const retiredLightsRefund = clampInt(data.owned?.lights, 1) * 700;
+  return { gardenFortified: data.gardenFortified === true, gardenMess,
+    nextMessId: gardenMess.reduce((max, mess) => Math.max(max, mess.id + 1), Math.max(1, clampInt(data.nextMessId, Number.MAX_SAFE_INTEGER - 1))),
+    gardenReady: data.gardenReady === true || plants.some(p => p.growth >= MATURE), gardenStored: !!owned.garden && data.gardenStored === true,
     food, animals, companionPet: petId(data.companionPet), drawnPetHidden: !!petId(data.companionPet),
-    coins: clampInt(data.coins, MAX_COINS), spentStars: clampInt(data.spentStars, earnedStars), owned, plants,
+    coins: Math.min(MAX_COINS, clampInt(data.coins, MAX_COINS) + retiredLightsRefund), spentStars: clampInt(data.spentStars, earnedStars), owned, plants,
     activePet: petId(data.activePet), activeCan: active(data.activeCan, "can"), activeDecor: placedDecor.at(-1) ?? null, placedDecor,
     nextPlantId: plants.reduce((max, p) => Math.max(max, p.id + 1), Math.max(1, clampInt(data.nextPlantId, Number.MAX_SAFE_INTEGER - 1))) };
 }
@@ -430,4 +450,35 @@ export function managePurchase(e: Economy, target: ManageTarget, action: ManageA
   const owned = { ...e.owned };
   if (owned[id] > 1) owned[id]--; else delete owned[id];
   return success({ ...next, owned, coins: e.coins + info.price }, info.name + " sold for " + info.price + " coins!");
+}
+
+// Protection is a permanent, one-time garden upgrade. A visit is only resolved
+// when the player is present in the garden, and rechecks the latest saved state.
+export function fortifyGarden(e: Economy): Change {
+  if (!hasGarden(e)) return fail(e, "Buy or restore your garden first.");
+  if (e.gardenFortified) return fail(e, "Your garden is already protected!");
+  if (e.coins < GARDEN_PROTECTION_PRICE) return fail(e, "You need " + GARDEN_PROTECTION_PRICE + " coins.");
+  return success({ ...e, coins: e.coins - GARDEN_PROTECTION_PRICE, gardenFortified: true },
+    "Your garden is stronger! The wolf cannot get in.");
+}
+export function wolfVisit(e: Economy, roll: number, choice: number): Change {
+  if (!hasGarden(e) || e.gardenFortified) return fail(e, e.gardenFortified ? "Your strong fence kept the wolf out!" : "The garden is closed.");
+  const animals = e.animals.filter(p => !p.stored && p.id !== e.companionPet && p.kind !== "bird");
+  if (animals.length && roll < .30) {
+    const victim = animals[Math.min(animals.length - 1, Math.max(0, Math.floor(choice * animals.length)))];
+    const pet = petInfo(e, victim.id);
+    return success(removeAnimal(e, victim.id, victim.kind), "The wolf caught your " + (pet?.name ?? "animal") + "! It is gone from the garden.");
+  }
+  const dirty = e.gardenMess ?? [];
+  const nextMessId = Math.max(1, e.nextMessId ?? 1, ...dirty.map(mess => mess.id + 1));
+  const count = Math.min(36 - dirty.length, choice < .5 ? 2 : 3);
+  const newMess: GardenMess[] = Array.from({ length: Math.max(0, count) }, (_, i) => ({
+    id: nextMessId + i, kind: messKinds[(Math.floor(roll * 10) + i) % messKinds.length],
+  }));
+  return success({ ...e, gardenMess: [...dirty, ...newMess], nextMessId: nextMessId + newMess.length },
+    "The wolf made a mess! Tap the dirty spots, then tap Clean.");
+}
+export function cleanGardenMess(e: Economy, id: number): Change {
+  if (!hasGarden(e) || !(e.gardenMess ?? []).some(mess => mess.id === id)) return fail(e, "That spot is already clean.");
+  return success({ ...e, gardenMess: (e.gardenMess ?? []).filter(mess => mess.id !== id) }, "Your garden is a little cleaner!");
 }

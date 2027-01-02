@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { catalog, hasGarden, hasBloom, shopItem, purchaseBlock, repeatable, MAX_COINS, STAR_VALUE, MATURE, PET_MATURE, petInfo, availableFood, cravingInfo, cravings, isHungry, decorationsPlaced, managedItem, type ManageAction, type ManageTarget, type ShopItem, type Economy, type ActionResult } from "./shopEconomy";
+import { catalog, hasGarden, hasBloom, shopItem, purchaseBlock, repeatable, MAX_COINS, STAR_VALUE, MATURE, PET_MATURE, petInfo, availableFood, cravingInfo, cravings, isHungry, decorationsPlaced, managedItem, GARDEN_PROTECTION_PRICE, WOLF_WARNING_MS, WOLF_MIN_WAIT_MS, WOLF_MAX_WAIT_MS, messInfo, type ManageAction, type ManageTarget, type ShopItem, type Economy, type ActionResult } from "./shopEconomy";
 
 type Buy = (id: string) => ActionResult;
 type Use = (id: string, target?: number) => ActionResult;
@@ -300,12 +300,49 @@ function BirdhouseHabitat({ adopt, openManage, show }: { adopt: () => ActionResu
     </div>
   </div>;
 }
+// Only time spent on the visible garden page can trigger a visit. Leaving the
+// page, hiding the tab or strengthening the fence cancels the pending visit.
+function useWolfWarning(enabled: boolean, resolve: () => void) {
+  const [inGarden, setInGarden] = useState(false);
+  const [warning, setWarning] = useState(false);
+  const latest = useRef(resolve);
+  latest.current = resolve;
+  useEffect(() => {
+    function sync() { setInGarden(window.location.hash === "#my-garden" && !document.hidden); }
+    sync();
+    window.addEventListener("hashchange", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => { window.removeEventListener("hashchange", sync); document.removeEventListener("visibilitychange", sync); };
+  }, []);
+  useEffect(() => {
+    if (!enabled || !inGarden) { setWarning(false); return; }
+    let timer: number | undefined;
+    let cancelled = false;
+    const stillHere = () => !cancelled && window.location.hash === "#my-garden" && !document.hidden;
+    function schedule() {
+      const delay = WOLF_MIN_WAIT_MS + Math.random() * (WOLF_MAX_WAIT_MS - WOLF_MIN_WAIT_MS);
+      timer = window.setTimeout(() => {
+        if (!stillHere()) return;
+        setWarning(true);
+        timer = window.setTimeout(() => {
+          if (!stillHere()) return;
+          setWarning(false);
+          latest.current();
+          schedule();
+        }, WOLF_WARNING_MS);
+      }, delay);
+    }
+    schedule();
+    return () => { cancelled = true; if (timer !== undefined) window.clearTimeout(timer); };
+  }, [enabled, inGarden]);
+  return enabled && inGarden && warning;
+}
 type GardenActions = {
-  economy: Economy; use: Use; manage: Manage; restore: Restore; water: (id: number) => ActionResult;
+  economy: Economy; use: Use; manage: Manage; restore: Restore; water: (id: number) => ActionResult; fortify: () => ActionResult; wolf: () => ActionResult; clean: (id: number) => ActionResult;
   adoptBird: () => ActionResult; releaseBird: (id: string) => ActionResult; harvest: (id: number) => ActionResult;
   feed: (id: string, food: string) => ActionResult; choose: (id: string) => ActionResult; snack: (id: string) => ActionResult; clear: () => ActionResult;
 };
-export function GardenScene({ economy, use, manage, restore, water, adoptBird, releaseBird, harvest, feed, choose, snack, clear }: GardenActions) {
+export function GardenScene({ economy, use, manage, restore, water, fortify, wolf, clean, adoptBird, releaseBird, harvest, feed, choose, snack, clear }: GardenActions) {
   const tap = useDoubleTap();
   const management = useManageMenu(economy, (target, action) => {
     const change = () => manage(target, action);
@@ -316,6 +353,13 @@ export function GardenScene({ economy, use, manage, restore, water, adoptBird, r
   });
   const [selected, setSelected] = useState<number | null>(null);
   const [selectedAnimal, setSelectedAnimal] = useState<string | null>(null);
+  const [selectedMess, setSelectedMess] = useState<number | null>(null);
+  const dirtySpots = economy.gardenMess ?? [];
+  const wolfWarning = useWolfWarning(hasGarden(economy) && !economy.gardenFortified, () => {
+    const result = wolf();
+    show(result);
+    if (result.ok) { setSelectedAnimal(null); setFedAnimal(null); setFeedFlash(0); setSelectedMess(null); }
+  });
   const [feedFlash, setFeedFlash] = useState(0);
   const [fedAnimal, setFedAnimal] = useState<string | null>(null);
   const [releasedBird, setReleasedBird] = useState<{ grown: boolean } | null>(null);
@@ -398,16 +442,29 @@ export function GardenScene({ economy, use, manage, restore, water, adoptBird, r
       <p>{!hasGarden(economy) ? "Your garden is waiting for you!" : hasBloom(economy) ? "Double tap plants, pots, animals or items to take away or sell them." : "Water your first plant three times until it glows."}</p></div>
       <a className="shop-visit" href="#animal-shop">🦆 Shop</a>
     </div>
+    {hasGarden(economy) && <div className={"garden-protection-bar" + (wolfWarning ? " wolf-warning-bar" : "")}>
+      <div className="garden-protection-status" role={wolfWarning ? "alert" : "status"}>
+        {wolfWarning ? <><strong>🐺 A wolf is coming!</strong><span>Strengthen your garden to keep it out.</span></> :
+          economy.gardenFortified ? <><strong>🛡️ Garden protected</strong><span>Wolves cannot get in.</span></> :
+          <><strong>Protect your animals</strong><span>A wolf sometimes visits an unprotected garden.</span></>}
+      </div>
+      {!economy.gardenFortified && <button className="strengthen-garden" type="button" disabled={economy.coins < GARDEN_PROTECTION_PRICE} onClick={() => show(fortify())}>
+        <span>Make garden stronger</span><span>{coin} {GARDEN_PROTECTION_PRICE}</span>
+      </button>}
+    </div>}
     {!hasGarden(economy) ? <div className="garden-locked"><span>🏡</span><h2>{economy.owned.garden ? "Your garden is put away" : "Buy your garden for " + coin + " 300"}</h2>{economy.owned.garden ? <button className="shop-use" type="button" onClick={() => show(use("garden"))}>Restore garden</button> : <a className="shop-use" href="#animal-shop">Go to shop</a>}</div> : <>
-      <div className={"garden-landscape" + (hasSkyBirds ? " has-sky-birds" : "") + (visitorLanes ? " with-birdhouse" : "")} style={{ "--sky-lanes": skyLanes, "--visitor-lanes": visitorLanes, "--owned-bird-lanes": birdLanes } as CSSProperties}>
+      <div className={"garden-landscape" + (economy.gardenFortified ? " fortified-garden" : "") + (hasSkyBirds ? " has-sky-birds" : "") + (visitorLanes ? " with-birdhouse" : "")} style={{ "--sky-lanes": skyLanes, "--visitor-lanes": visitorLanes, "--owned-bird-lanes": birdLanes } as CSSProperties}>
         <div className="garden-sky" aria-hidden="true"><span>☁️</span><span>☀️</span><span>☁️</span></div>
         <div className="garden-fence" aria-hidden="true" />
+        {wolfWarning && <div className="wolf-visit" role="img" aria-label="A gray wolf is approaching the garden">
+          <img src="/pets/wolf.webp" className="wolf-sprite" alt="" draggable={false} />
+        </div>}
         {birds.length > 0 && <div className="owned-bird-sky" aria-label={visitorLanes ? "Your birds flying and landing near the birdhouse" : "Your birds flying in the sky"}>{birds.map((pet, index) => renderPet(pet, index, true))}</div>}
         {releasedBird && <div className="garden-departing-bird" role="status" aria-label="Your bird flew away"><PetArt kind="bird" grown={releasedBird.grown} flying /></div>}
         {departingFlock.length > 0 && <div className="departing-flock" role="status" aria-label="All the birds are flying away">{departingFlock.map((grown, i) => <span key={i} className="flock-bird" style={{ "--flock-x": (12 + (i * 23) % 68) + "%", "--flock-delay": Math.min(i * 0.12, 0.65) + "s", "--flock-y": (25 + (i * 13) % 45) + "px" } as CSSProperties}><PetArt kind="bird" grown={grown} flying /></span>)}</div>}
         {hasBirdhouse && <BirdhouseHabitat adopt={adoptBird} openManage={() => management.open({ kind: "item", id: "birdhouse" })} show={show} />}
         {decors.some(item => item.id !== "birdhouse") && <div className="placed-garden-decorations">
-          {decors.filter(item => item.id !== "birdhouse").map(decor => <button key={decor.id} type="button" className={"garden-decoration manage-decoration" + (decor.id === "lights" ? " garden-fairy-lights" : "")} aria-label={decor.name + " (double tap to manage)"} onClick={() => tap("decor:" + decor.id, () => {}, () => management.open({ kind: "item", id: decor.id }))}>{decor.icon}</button>)}
+          {decors.filter(item => item.id !== "birdhouse").map(decor => <button key={decor.id} type="button" className="garden-decoration manage-decoration" aria-label={decor.name + " (double tap to manage)"} onClick={() => tap("decor:" + decor.id, () => {}, () => management.open({ kind: "item", id: decor.id }))}>{decor.icon}</button>)}
         </div>}
         <div className="garden-plants">
           {visiblePlants.map(plant => {
@@ -439,6 +496,16 @@ export function GardenScene({ economy, use, manage, restore, water, adoptBird, r
           })}
         </div>
         {visiblePlants.length === 0 && <p className="garden-empty">Your garden has room for new plants!</p>}
+        {dirtySpots.length > 0 && <div className="garden-mess-area" aria-label="Dirty spots in the garden">
+          {dirtySpots.map(mess => <div key={mess.id} className={"garden-mess-spot mess-" + mess.kind + (selectedMess === mess.id ? " mess-selected" : "")}>
+            <button type="button" className="mess-tap" aria-label={messInfo[mess.kind].name + " " + mess.id} aria-expanded={selectedMess === mess.id} onClick={() => { setSelectedMess(mess.id); setSelected(null); setSelectedAnimal(null); }}>
+              {mess.kind === "mud" ? <span className="mud-pawprints" aria-hidden="true">🐾</span> : <span aria-hidden="true">{messInfo[mess.kind].icon}</span>}
+            </button>
+            {selectedMess === mess.id && <button type="button" className="clean-mess" onClick={() => {
+              const result = clean(mess.id); show(result); if (result.ok) setSelectedMess(null);
+            }}>Clean</button>}
+          </div>)}
+        </div>}
         {walkingPets.length > 0 && <div className="garden-pet-path garden-animal-path" style={{ "--lanes": Math.ceil(walkingPets.length / 3) } as CSSProperties} aria-label="Animals in your garden">
           {walkingPets.map((pet, index) => renderPet(pet, index))}
         </div>}
