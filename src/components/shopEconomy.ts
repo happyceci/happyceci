@@ -1,4 +1,5 @@
 export const MAX_COINS = 9000;
+export const STARTING_COINS = 900;
 export const STAR_VALUE = 100;
 export const MATURE = 3;
 export const PET_MATURE = 3;
@@ -46,14 +47,21 @@ export const catalog: ShopItem[] = [
 ];
 export function shopItem(id: string | null) { return catalog.find(item => item.id === id); }
 export type GardenPlant = { id: number; kind: string; growth: number; pot: string; tilled: boolean };
-export type Craving = "strawberry" | "apple";
+export const cravings = ["strawberry", "apple", "carrot", "corn"] as const;
+export type Craving = typeof cravings[number];
 export type GardenAnimal = { id: string; kind: string; growth: number; lastFed: number; paidPrice?: number; craving?: Craving };
-const initialCraving = (id: string): Craving => [...id].reduce((total, char) => total + char.charCodeAt(0), 0) % 3 === 0 ? "apple" : "strawberry";
-const nextCraving = (food: Craving): Craving => food === "apple" ? "strawberry" : "apple";
-export function cravingInfo(food: Craving) {
-  return food === "apple" ? { id: food, name: "Apple", icon: "🍎", article: "an apple", plural: "apples" }
-    : { id: food, name: "Strawberry", icon: "🍓", article: "a strawberry", plural: "strawberries" };
+const initialCraving = (id: string): Craving => cravings[[...id].reduce((total, char) => total + char.charCodeAt(0), 0) % cravings.length];
+const nextCraving = (food: Craving): Craving => cravings[(cravings.indexOf(food) + 1) % cravings.length];
+function isCraving(value: unknown): value is Craving {
+  return typeof value === "string" && cravings.some(food => food === value);
 }
+const cravingDetails = {
+  strawberry: { id: "strawberry", name: "Strawberry", icon: "🍓", article: "a strawberry", plural: "strawberries" },
+  apple: { id: "apple", name: "Apple", icon: "🍎", article: "an apple", plural: "apples" },
+  carrot: { id: "carrot", name: "Carrot", icon: "🥕", article: "a carrot", plural: "carrots" },
+  corn: { id: "corn", name: "Corn", icon: "🌽", article: "an ear of corn", plural: "corn" },
+} as const;
+export function cravingInfo(food: Craving) { return cravingDetails[food]; }
 export type Economy = {
   coins: number; spentStars: number; owned: Record<string, number>; plants: GardenPlant[];
   activePet: string | null; activeCan: string | null; activeDecor: string | null; nextPlantId: number;
@@ -61,7 +69,7 @@ export type Economy = {
 };
 export type ActionResult = { ok: boolean; message: string };
 type Change = ActionResult & { next: Economy };
-export const emptyEconomy: Economy = { coins: 0, spentStars: 0, owned: {}, plants: [], activePet: null, activeCan: null, activeDecor: null, nextPlantId: 1, gardenReady: false, food: {}, animals: [], companionPet: null, drawnPetHidden: false };
+export const emptyEconomy: Economy = { coins: STARTING_COINS, spentStars: 0, owned: {}, plants: [], activePet: null, activeCan: null, activeDecor: null, nextPlantId: 1, gardenReady: false, food: {}, animals: [], companionPet: null, drawnPetHidden: false };
 const starter = (): GardenPlant => ({ id: 1, kind: "daisy", growth: 0, pot: "", tilled: false });
 const clampInt = (value: unknown, max: number) => typeof value === "number" && Number.isSafeInteger(value) ? Math.max(0, Math.min(value, max)) : 0;
 export function hasGarden(e: Economy) { return !!e.owned.garden; }
@@ -95,7 +103,7 @@ export function readEconomy(value: unknown, earnedStars: number): Economy {
       seen.add(pet.id);
       const price = shopItem(pet.kind)?.price ?? 0;
       const paidPrice = typeof pet.paidPrice === "number" && Number.isSafeInteger(pet.paidPrice) ? clampInt(pet.paidPrice, price) : price;
-      animals.push({ id: pet.id, kind: pet.kind, growth: clampInt(pet.growth, PET_MATURE), lastFed: clampInt(pet.lastFed, Date.now()), paidPrice, craving: pet.craving === "apple" || pet.craving === "strawberry" ? pet.craving : initialCraving(pet.id) });
+      animals.push({ id: pet.id, kind: pet.kind, growth: clampInt(pet.growth, PET_MATURE), lastFed: clampInt(pet.lastFed, Date.now()), paidPrice, craving: isCraving(pet.craving) ? pet.craving : initialCraving(pet.id) });
     }
   } else {
     // Older saves had only one animal of each kind. Keep its original ID and growth.
@@ -307,7 +315,7 @@ export function chooseDrawnPet(e: Economy): Change {
 export function isHungry(pet: { lastFed: number }, now: number = Date.now()) {
   return !pet.lastFed || now - pet.lastFed >= HUNGER_INTERVAL;
 }
-// Consume the particular fruit requested, from a harvested supply or a ripe plant.
+// Consume the particular food requested, from a harvested supply or a ripe plant.
 export function takeFruit(e: Economy, foodId: Craving): Change {
   const food = cravingInfo(foodId);
   const missing = "No " + food.plural + "! Grow and harvest " + food.plural + " in your garden first.";
@@ -332,4 +340,5 @@ export function feedSnack(e: Economy, id: string, now: number = Date.now()): Cha
 export function feedCompanion(e: Economy, now: number = Date.now()): Change {
   return e.companionPet ? feedSnack(e, e.companionPet, now) : fail(e, "Choose a pet first.");
 }
+
 

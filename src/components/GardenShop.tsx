@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { catalog, hasGarden, hasBloom, shopItem, purchaseBlock, repeatable, MAX_COINS, STAR_VALUE, MATURE, PET_MATURE, petInfo, salePrice, availableFood, cravingInfo, isHungry, type ShopItem, type Economy, type ActionResult } from "./shopEconomy";
+import { catalog, hasGarden, hasBloom, shopItem, purchaseBlock, repeatable, MAX_COINS, STAR_VALUE, MATURE, PET_MATURE, petInfo, salePrice, availableFood, cravingInfo, cravings, isHungry, type ShopItem, type Economy, type ActionResult } from "./shopEconomy";
 
 type Buy = (id: string) => ActionResult;
 type Use = (id: string, target?: number) => ActionResult;
@@ -94,7 +94,7 @@ export function GardenFollower({ economy, clear, snack, release }: { economy: Ec
   if (!pet) return departingBird;
   const hungry = isHungry(pet, now);
   const wanted = cravingInfo(pet.craving);
-  const fruitCount = availableFood(economy, wanted.id);
+  const foodCount = availableFood(economy, wanted.id);
   function feedNow() {
     if (!pet) return;
     const result = snack(pet.id);
@@ -108,7 +108,7 @@ export function GardenFollower({ economy, clear, snack, release }: { economy: Ec
       <PetArt kind={pet.animalKind} grown={pet.grown} name={pet.name} flying />
     </button>
     {open && <div id="garden-follower-actions" className="saved-pet-actions garden-following-actions">
-      {hungry ? <button type="button" className="care-feed-button" onClick={feedNow}>{wanted.icon} Feed pet ({fruitCount})</button> : <span className="pet-full-label">Pet is full!</span>}
+      {hungry ? <button type="button" className="care-feed-button" onClick={feedNow}>{wanted.icon} Feed pet ({foodCount})</button> : <span className="pet-full-label">Pet is full!</span>}
       {snackError && <span className="pet-full-label" role="status">{snackError}</span>}
       <button className="return-pet-button" type="button" onClick={() => {
         const result = clear();
@@ -378,7 +378,7 @@ export function GardenScene({ economy, use, water, sell, sellPet, adoptBird, rel
       <div className="garden-bag">
         <div className="garden-bag-header"><h2>My garden bag</h2><span>💧 {shopItem(economy.activeCan)?.name ?? "Basic watering can"}</span></div>
         <p>{current ? "Selected plant: " + shopItem(current.kind)?.name + " #" + current.id : "Select a plant to use your tools."}</p>
-        <div className="garden-food-stock" aria-label="Food available to feed animals"><span>🍓 Strawberry ×{availableFood(economy, "strawberry")}</span><span>🍎 Apple ×{availableFood(economy, "apple")}</span>{foods.filter(food => food.id !== "strawberry" && food.id !== "apple").map(food => <span key={food.id}>{food.icon} {food.name} ×{availableFood(economy, food.id)}</span>)}</div>
+        <div className="garden-food-stock" aria-label="Food available to feed animals">{cravings.map(id => { const food = cravingInfo(id); return <span key={id}>{food.icon} {food.name} ×{availableFood(economy, id)}</span>; })}</div>
         {bag.length === 0 ? <p>{hasBloom(economy) ? "Your bag is empty. Visit the shop for more plants, pots and tools!" : "Once your first flower glows, buy plants, pots and tools in the shop!"}</p> :
           <div className="bag-items">{bag.map(item => {
             const active = activeItem(economy, item);
@@ -402,4 +402,5 @@ export function GardenScene({ economy, use, water, sell, sellPet, adoptBird, rel
     </>}
   </section>;
 }
+
 

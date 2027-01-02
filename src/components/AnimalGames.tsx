@@ -22,7 +22,13 @@ function earnedStars(progress: Pick<PrizeProgress, "claimed" | "downgraded">) {
 }
 function readProgress(): PrizeProgress {
   try {
-    const data = JSON.parse(localStorage.getItem(prizeKey) ?? "{}");
+    const stored = localStorage.getItem(prizeKey);
+    if (stored === null) {
+      // Record the starting balance once, before the player spends anything.
+      localStorage.setItem(prizeKey, JSON.stringify(emptyProgress));
+      return emptyProgress;
+    }
+    const data = JSON.parse(stored);
     const won = Number.isSafeInteger(data.won) && data.won >= 0 ? data.won : 0;
     const claimed = Number.isSafeInteger(data.claimed) ? Math.max(0, Math.min(won, data.claimed)) : 0;
     const matchWins = Number.isSafeInteger(data.matchWins) ? Math.max(0, Math.min(won, data.matchWins)) : 0;
@@ -388,4 +394,5 @@ export function AnimalGames({ onWin, matchWins, nextSpecial }: { onWin: (game: "
     </div>
   </section>;
 }
+
 

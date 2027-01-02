@@ -1839,3 +1839,38 @@ body {
   cursor: grab; pointer-events: auto; touch-action: none; padding: 0;
 }
 .studio-ruler-turn:active { cursor: grabbing; }
+
+
+/* The fill bucket is a regular drawing tool, available without winning a prize. */
+.studio-tools { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+.tool-fill { width: 34px; height: 74px; position: relative; }
+.fill-bucket-handle {
+  position: absolute; top: 21%; left: 14%; width: 72%; height: 30%;
+  border: 2px solid #777b88; border-bottom: none; border-radius: 50% 50% 0 0;
+}
+.fill-bucket-body {
+  position: absolute; top: 42%; left: 6%; right: 6%; height: 41%;
+  background: linear-gradient(90deg,#ced4df,#f5f6f9 45%,#9ba4b1);
+  border: 1px solid #737987; border-radius: 4px 4px 8px 8px;
+  clip-path: polygon(0 0,100% 0,86% 100%,14% 100%);
+  transform: rotate(-14deg); transform-origin: center top;
+}
+.fill-bucket-body::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 26%;
+  border-radius: 50%; background: var(--ink); border: 1px solid #737987;
+}
+.fill-bucket-body::after {
+  content: ""; position: absolute; top: 10%; left: 68%; height: 68%; width: 19%;
+  background: var(--ink); border-radius: 0 0 7px 7px;
+}
+.fill-bucket-drop {
+  position: absolute; right: 0; bottom: 2%; width: 22%; aspect-ratio: 1;
+  border-radius: 50% 50% 50% 10%; transform: rotate(135deg); background: var(--ink);
+}
+.studio-moving-tool .tool-fill { width: 43px; height: 82px; transform: translate(-35%, -90%) rotate(8deg); }
+@media (max-width: 720px) {
+  .studio-tools { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 2px; }
+  .studio-tool .tool-fill { width: 29px; height: 37px; }
+  .studio-tools .tool-pencil, .studio-tools .tool-marker { height: 39px; }
+  .studio-tools .tool-eraser { height: 30px; margin: 4px 0 5px; }
+}

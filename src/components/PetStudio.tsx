@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 
 import { removeOutsidePaper } from "./petImage";
+import { bucketFill } from "./bucketFill";
 import { createDrawingSound } from "./drawingSound";
 import { fitRuler, nearbyEdge, alongEdge, rulerLength, rulerThickness, type Point, type PlacedRuler, type RulerEdge } from "./rulerGeometry";
 import { drawingPrizes, drawingPrize, isMoldTool, moldPath, type PrizeTool } from "./prizeCatalog";
 
-type Tool = "pencil" | "marker" | "eraser" | PrizeTool;
+type Tool = "pencil" | "marker" | "eraser" | "fill" | PrizeTool;
 type Brush = { tool: Tool; color: string };
 type Gesture = { pointerId: number; brush: Brush; started: boolean; last: Point | null; distance: number; edge?: RulerEdge | null };
 type RulerDrag = { pointerId: number; mode: "place" | "move" | "rotate"; start: Point; original: PlacedRuler; moved: boolean };
@@ -19,8 +20,12 @@ const colors = [
 const width = 1000;
 const height = 700;
 const historyLimit = 16;
+const isStampTool = (tool: Tool) => tool === "fill" || isMoldTool(tool);
 
 function ToolShape({ brush }: { brush: Brush }) {
+  if (brush.tool === "fill") return <span aria-hidden="true" className="drawing-tool-shape tool-fill" style={{ "--ink": brush.color } as CSSProperties}>
+    <span className="fill-bucket-handle" /><span className="fill-bucket-body" /><span className="fill-bucket-drop" />
+  </span>;
   if (isMoldTool(brush.tool) && brush.tool !== "star") {
     const prize = drawingPrize(brush.tool);
     return <span aria-hidden="true" className="round-mold drawing-tool-shape" style={{ "--ink": brush.color, "--mold-color": prize.tint } as CSSProperties}>{prize.icon}</span>;
@@ -247,6 +252,21 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
       sound.current?.stop();
       return;
     }
+    if (g.brush.tool === "fill") {
+      if (g.started) return;
+      g.started = true;
+      const ctx = canvas.current?.getContext("2d", { willReadFrequently: true });
+      if (!ctx) return;
+      const image = ctx.getImageData(0, 0, width, height);
+      const result = bucketFill(image, Math.min(width - 1, raw.x), Math.min(height - 1, raw.y), g.brush.color);
+      if (result === "filled") {
+        remember(ctx);
+        ctx.putImageData(image, 0, 0);
+        setStatus("");
+        if (playSound) sound.current?.stroke("fill", 8);
+      } else if (result === "open") setStatus("Close the shape, then tap inside to fill it!");
+      return;
+    }
     // Pick one edge at the beginning of the stroke. Project every subsequent
     // point onto that same edge, even if the hand wobbles while drawing.
     if (g.edge === undefined) {
@@ -279,7 +299,7 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
     gesture.current = g;
     event.currentTarget.setPointerCapture(event.pointerId);
     setGhost({ x: event.clientX, y: event.clientY, brush: selected });
-    if (!isMoldTool(selected.tool)) extend(event.clientX, event.clientY, g);
+    if (!isStampTool(selected.tool)) extend(event.clientX, event.clientY, g);
   }
 
   function onToolDown(event: ReactPointerEvent<HTMLButtonElement>, next: Brush) {
@@ -295,7 +315,7 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
     const g = gesture.current;
     if (g && event.pointerId === g.pointerId) {
       setGhost({ x: event.clientX, y: event.clientY, brush: g.brush });
-      if (!isMoldTool(g.brush.tool)) extend(event.clientX, event.clientY, g);
+      if (!isStampTool(g.brush.tool)) extend(event.clientX, event.clientY, g);
     } else if (!g && event.currentTarget === canvas.current && event.pointerType !== "touch") {
       setGhost({ x: event.clientX, y: event.clientY, brush: brushRef.current });
     }
@@ -306,7 +326,7 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
     if (!g || event.pointerId !== g.pointerId) return;
     if (event.type === "pointerup") {
       sound.current?.unlock();
-      const stamp = isMoldTool(g.brush.tool);
+      const stamp = isStampTool(g.brush.tool);
       extend(event.clientX, event.clientY, g, stamp);
       if (!stamp) sound.current?.stop();
     } else sound.current?.stop();
@@ -374,7 +394,7 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
   }
 
   function colorBrush(color: string): Brush {
-    return { tool: isMoldTool(brushRef.current.tool) || brushRef.current.tool === "glow" ? brushRef.current.tool : "pencil", color };
+    return { tool: isMoldTool(brushRef.current.tool) || brushRef.current.tool === "glow" || brushRef.current.tool === "fill" ? brushRef.current.tool : "pencil", color };
   }
 
   function toolButton(label: string, next: Brush) {
@@ -424,6 +444,7 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
             {toolButton("Pencil", { tool: "pencil", color: colors[0][1] })}
             {toolButton("Marker", { tool: "marker", color: brush.color })}
             {toolButton("Eraser", { tool: "eraser", color: colors[0][1] })}
+            {toolButton("Fill", { tool: "fill", color: brush.color })}
           </div>
           <h2>Color pencils</h2>
           <div className="studio-colors">
@@ -434,7 +455,7 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
                 type="button"
                 aria-label={`${name} pencil`}
                 title={`${name} pencil`}
-                aria-pressed={(brush.tool === "pencil" || brush.tool === "glow" || isMoldTool(brush.tool)) && brush.color === color}
+                aria-pressed={(brush.tool === "pencil" || brush.tool === "glow" || brush.tool === "fill" || isMoldTool(brush.tool)) && brush.color === color}
                 onClick={() => selectBrush(colorBrush(color))}
                 onPointerDown={(event) => onToolDown(event, colorBrush(color))}
                 onPointerMove={onMove}
@@ -449,7 +470,7 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
           {claimedPrizes > 0 && <div className="studio-reward-tools" aria-label="Prize tools">
             {drawingPrizes.slice(0, claimedPrizes).map((item) => toolButton(item.name, { tool: item.tool, color: item.tool === "rainbow" ? "#e63d43" : item.tool === "confetti" ? "#ed5792" : brush.color }))}
           </div>}
-          <p className="studio-hint">{ruler ? "Move the ruler, use the round handle to turn it, and draw along an edge. Double-tap the ruler to remove it." : isMoldTool(brush.tool) ? "Pick a color, then tap the paper or drag the mold to draw the shape. Choose Pencil to draw freely." : "Pick a tool or drag it onto the paper."}</p>
+          <p className="studio-hint">{brush.tool === "fill" ? "Pick a color, then tap inside a closed shape to fill it." : ruler ? "Move the ruler, use the round handle to turn it, and draw along an edge. Double-tap the ruler to remove it." : isMoldTool(brush.tool) ? "Pick a color, then tap the paper or drag the mold to draw the shape. Choose Pencil to draw freely." : "Pick a tool or drag it onto the paper."}</p>
         </div>
         <div className="studio-workspace">
           <div className="studio-paper">
@@ -511,5 +532,6 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
     </section>
   );
 }
+
 
 
