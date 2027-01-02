@@ -18,6 +18,7 @@ export const catalog: ShopItem[] = [
   { id: "puppy", name: "Puppy", icon: "🐶", kind: "pet", price: 250, rarity: "Uncommon", description: "A happy wagging friend." },
   { id: "fox", name: "Red fox", icon: "🦊", kind: "pet", price: 450, rarity: "Rare", description: "A woodland companion." },
   { id: "dragon", name: "Baby dragon", icon: "🐲", kind: "pet", price: 1800, rarity: "Legendary", description: "A magical little dragon." },
+  { id: "bird", name: "Baby bird", icon: "🐦", kind: "pet", price: 100, rarity: "Common", description: "A cheerful little blue songbird." },
   { id: "daisy", name: "Daisy", icon: "🌼", kind: "plant", price: 50, rarity: "Common", description: "A sunny little flower." },
   { id: "sunflower", name: "Sunflower", icon: "🌻", kind: "plant", price: 80, rarity: "Common", description: "Grow a bright golden bloom." },
   { id: "tulip", name: "Tulip", icon: "🌷", kind: "plant", price: 120, rarity: "Uncommon", description: "A pretty pink flower." },
@@ -39,13 +40,13 @@ export const catalog: ShopItem[] = [
   { id: "plant-food", name: "Plant food", icon: "🧪", kind: "supply", price: 180, rarity: "Uncommon", description: "Use once to grow a plant two steps.", boost: 2 },
   { id: "big-can", name: "Big watering can", icon: "💧", kind: "can", price: 350, rarity: "Rare", description: "Grow two steps with each watering.", boost: 2 },
   { id: "gold-can", name: "Golden watering can", icon: "✨", kind: "can", price: 950, rarity: "Legendary", description: "Grow three steps with each watering.", boost: 3 },
-  { id: "birdhouse", name: "Birdhouse", icon: "🐦", kind: "decor", price: 250, rarity: "Uncommon", description: "Welcome a little bird to your garden." },
+  { id: "birdhouse", name: "Birdhouse", icon: "🐦", kind: "decor", price: 250, rarity: "Uncommon", description: "Welcome birds to your wooden birdhouse and adopt a little bird for free." },
   { id: "gnome", name: "Garden gnome", icon: "🧙", kind: "decor", price: 450, rarity: "Rare", description: "A friendly garden decoration." },
   { id: "lights", name: "Fairy lights", icon: "✨", kind: "decor", price: 700, rarity: "Epic", description: "Add a magical sparkle to your garden." },
 ];
 export function shopItem(id: string | null) { return catalog.find(item => item.id === id); }
 export type GardenPlant = { id: number; kind: string; growth: number; pot: string; tilled: boolean };
-export type GardenAnimal = { id: string; kind: string; growth: number; lastFed: number };
+export type GardenAnimal = { id: string; kind: string; growth: number; lastFed: number; paidPrice?: number };
 export type Economy = {
   coins: number; spentStars: number; owned: Record<string, number>; plants: GardenPlant[];
   activePet: string | null; activeCan: string | null; activeDecor: string | null; nextPlantId: number;
@@ -85,7 +86,9 @@ export function readEconomy(value: unknown, earnedStars: number): Economy {
     for (const pet of data.animals) {
       if (!pet || typeof pet.id !== "string" || !pet.id || seen.has(pet.id) || shopItem(pet.kind)?.kind !== "pet") continue;
       seen.add(pet.id);
-      animals.push({ id: pet.id, kind: pet.kind, growth: clampInt(pet.growth, PET_MATURE), lastFed: clampInt(pet.lastFed, Date.now()) });
+      const price = shopItem(pet.kind)?.price ?? 0;
+      const paidPrice = typeof pet.paidPrice === "number" && Number.isSafeInteger(pet.paidPrice) ? clampInt(pet.paidPrice, price) : price;
+      animals.push({ id: pet.id, kind: pet.kind, growth: clampInt(pet.growth, PET_MATURE), lastFed: clampInt(pet.lastFed, Date.now()), paidPrice });
     }
   } else {
     // Older saves had only one animal of each kind. Keep its original ID and growth.
@@ -133,10 +136,19 @@ export function buyItem(e: Economy, id: string): Change {
     let serial = next.owned[id];
     let petId = serial === 1 ? id : id + "-" + serial;
     while (e.animals.some(pet => pet.id === petId)) petId = id + "-" + (++serial);
-    next.animals = [...e.animals, { id: petId, kind: id, growth: 0, lastFed: 0 }];
+    next.animals = [...e.animals, { id: petId, kind: id, growth: 0, lastFed: 0, paidPrice: item.price }];
     if (!next.activePet) next.activePet = petId;
   }
   return success(next, item.name + " is yours!");
+}
+export function adoptBird(e: Economy): Change {
+  if (!hasGarden(e) || e.activeDecor !== "birdhouse" || !e.owned.birdhouse) return fail(e, "Place your birdhouse in the garden first!");
+  let serial = (e.owned.bird || 0) + 1;
+  let id = serial === 1 ? "bird" : "bird-" + serial;
+  while (e.animals.some(animal => animal.id === id)) id = "bird-" + (++serial);
+  const animals = [...e.animals, { id, kind: "bird", growth: 0, lastFed: 0, paidPrice: 0 }];
+  return success({ ...e, animals, owned: { ...e.owned, bird: (e.owned.bird || 0) + 1 }, companionPet: id, activePet: id, drawnPetHidden: true },
+    "Your new bird is your pet and will follow you around the games!");
 }
 export function waterPlant(e: Economy, target: number): Change {
   const plant = e.plants.find(p => p.id === target);
@@ -172,19 +184,19 @@ export function useItem(e: Economy, id: string, target?: number): Change {
 const adultPets: Record<string, { name: string; icon: string }> = {
   chick: { name: "Chicken", icon: "🐓" }, rabbit: { name: "Rabbit", icon: "🐇" },
   kitten: { name: "Cat", icon: "🐈" }, puppy: { name: "Dog", icon: "🐕" },
-  fox: { name: "Fox", icon: "🦊" }, dragon: { name: "Dragon", icon: "🐉" },
+  fox: { name: "Fox", icon: "🦊" }, dragon: { name: "Dragon", icon: "🐉" }, bird: { name: "Songbird", icon: "🐦" },
 };
 export function petInfo(e: Economy, id: string | null) {
   const animal = e.animals.find(pet => pet.id === id);
   const item = animal && shopItem(animal.kind);
   if (!animal || !item || item.kind !== "pet") return null;
   const grown = animal.growth >= PET_MATURE;
-  return { ...item, ...(grown ? adultPets[item.id] : {}), id: animal.id, animalKind: animal.kind, growth: animal.growth, lastFed: animal.lastFed, grown };
+  return { ...item, ...(grown ? adultPets[item.id] : {}), id: animal.id, animalKind: animal.kind, growth: animal.growth, lastFed: animal.lastFed, paidPrice: animal.paidPrice ?? item.price, grown };
 }
 export function sellPet(e: Economy, id: string): Change {
   const pet = petInfo(e, id);
   if (!hasGarden(e) || !pet) return fail(e, "Choose an animal in your garden first.");
-  const price = pet.price;
+  const price = pet.paidPrice;
   if (e.coins + price > MAX_COINS) return fail(e, "Spend some coins first so your wallet has room.");
   const animals = e.animals.filter(animal => animal.id !== id);
   const owned = { ...e.owned };
@@ -194,7 +206,7 @@ export function sellPet(e: Economy, id: string): Change {
   const companionPet = e.companionPet === id ? null : e.companionPet;
   const activePet = e.activePet === id ? companionPet : e.activePet;
   return success({ ...e, coins: e.coins + price, animals, owned, companionPet, activePet, drawnPetHidden: !!companionPet },
-    pet.name + " returned to the shop. You got " + price + " coins back!");
+    pet.name + " returned to the shop." + (price > 0 ? " You got " + price + " coins back!" : " This bird was adopted for free."));
 }
 export function salePrice(plant: GardenPlant) {
   return Math.round((shopItem(plant.kind)?.price ?? 0) * 1.5);
