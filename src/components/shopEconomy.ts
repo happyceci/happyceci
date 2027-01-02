@@ -218,6 +218,19 @@ export function sellPet(e: Economy, id: string): Change {
   return success({ ...removeAnimal(e, id, pet.animalKind), coins: e.coins + price },
     pet.name + " returned to the shop." + (price > 0 ? " You got " + price + " coins back!" : " This bird was adopted for free."));
 }
+export function removeBirdhouse(e: Economy): Change {
+  if (!e.owned.birdhouse || e.activeDecor !== "birdhouse") return fail(e, "Your birdhouse is not in the garden.");
+  return success({ ...e, activeDecor: null }, "Birdhouse is back in your garden bag.");
+}
+export function sellBirdhouse(e: Economy): Change {
+  if (!e.owned.birdhouse) return fail(e, "You do not own a birdhouse.");
+  const price = shopItem("birdhouse")!.price;
+  if (e.coins + price > MAX_COINS) return fail(e, "Spend some coins first so your wallet has room.");
+  const owned = { ...e.owned };
+  delete owned.birdhouse;
+  return success({ ...e, owned, coins: e.coins + price, activeDecor: e.activeDecor === "birdhouse" ? null : e.activeDecor },
+    "Birdhouse returned to the shop. You got " + price + " coins back!");
+}
 export function releaseBird(e: Economy, id: string): Change {
   const pet = petInfo(e, id);
   if (!pet || pet.animalKind !== "bird") return fail(e, "Choose a bird first.");

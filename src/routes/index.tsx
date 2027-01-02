@@ -302,7 +302,7 @@ function Home() {
       </section>
       <AnimalGames onWin={prizes.win} matchWins={prizes.progress.matchWins} nextSpecial={prizes.progress.won % 2 === 1} />
       <ShopScene economy={economy} buy={prizes.buy} use={prizes.use} />
-      <GardenScene economy={economy} use={prizes.use} water={prizes.water} sell={prizes.sell} sellPet={prizes.sellPet} adoptBird={prizes.adoptBird} releaseBird={prizes.releaseBird} harvest={prizes.harvest} feed={prizes.feedAnimal} choose={prizes.chooseCompanion} snack={prizes.feedSnack} clear={prizes.clearCompanion} />
+      <GardenScene economy={economy} use={prizes.use} water={prizes.water} sell={prizes.sell} sellPet={prizes.sellPet} adoptBird={prizes.adoptBird} releaseBird={prizes.releaseBird} removeBirdhouse={prizes.removeBirdhouse} sellBirdhouse={prizes.sellBirdhouse} harvest={prizes.harvest} feed={prizes.feedAnimal} choose={prizes.chooseCompanion} snack={prizes.feedSnack} clear={prizes.clearCompanion} />
       <section id="game-selection" className="game-selection" aria-label="Game selection">
         <a className="back-button" href="#home" aria-label="Go back to Games">
           <span aria-hidden="true">←</span> Go back
