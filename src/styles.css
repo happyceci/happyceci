@@ -1874,3 +1874,20 @@ body {
   .studio-tools .tool-pencil, .studio-tools .tool-marker { height: 39px; }
   .studio-tools .tool-eraser { height: 30px; margin: 4px 0 5px; }
 }
+
+/* Double tap management is shared by owned shop items, the garden and its bag. */
+.shop-owned-icon { border: 0; background: transparent; padding: 0; width: 100%; color: inherit; cursor: pointer; }
+.manage-decoration { background: none; border: none; padding: 0; pointer-events: auto; cursor: pointer; }
+.garden-can-manage { background: #edf7d8; border: 1px solid #b7c99a; border-radius: 10px; font: inherit; font-weight: 700; color: #426435; padding: 6px 9px; cursor: pointer; }
+.bag-item-inactive { opacity: .75; }
+.bag-item .pet-art { width: 56px; height: 56px; object-fit: contain; }
+.shop-owned-icon, .manage-decoration, .garden-can-manage, .bag-item, .garden-animal-tap, .plant-select, .birdhouse-tap, .garden-following-toggle { touch-action: manipulation; }
+.manage-shade { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; padding: 16px; background: #243b2755; }
+.manage-dialog { width: min(350px, 100%); border: 3px solid #91b96b; border-radius: 23px; background: #ffffed; padding: 24px 18px; text-align: center; color: #33572b; box-shadow: 0 12px 40px #203e3850; }
+.manage-dialog h2 { margin: 0 0 12px; font-size: 1.35rem; }
+.manage-dialog p { margin: 9px 0 0; font-size: .87rem; }
+.manage-actions { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.manage-actions button { flex: 1; min-width: 110px; min-height: 46px; margin: 0; }
+.manage-actions button:disabled { opacity: .5; cursor: default; }
+.placed-garden-decorations { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 18px; padding: 6px 10px; margin: 3px 0 10px; }
+.placed-garden-decorations .garden-decoration { position: relative; top: auto; right: auto; font-size: 3rem; line-height: 1.1; }

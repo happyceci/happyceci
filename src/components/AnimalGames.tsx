@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { drawingPrizes, drawingPrize, isMoldTool, type PrizeTool } from "./prizeCatalog";
 
-import { emptyEconomy, readEconomy, exchangeStars, buyItem, useItem, waterPlant, sellPlant, sellPet, adoptBird, releaseBird, removeBirdhouse, sellBirdhouse, harvestPlant, feedAnimal, chooseCompanion, clearCompanion, chooseDrawnPet, feedSnack, takeStrawberry, type Economy, type ActionResult } from "./shopEconomy";
+import { emptyEconomy, readEconomy, exchangeStars, buyItem, useItem, waterPlant, sellPlant, sellPet, adoptBird, releaseBird, removeBirdhouse, sellBirdhouse, harvestPlant, feedAnimal, chooseCompanion, clearCompanion, chooseDrawnPet, feedSnack, takeStrawberry, managePurchase, restoreStored, type ManageTarget, type ManageAction, type Economy, type ActionResult } from "./shopEconomy";
 
 const prizeKey = "happyceci.animal-prizes.v1";
 type PrizeProgress = { won: number; claimed: number; matchWins: number; downgraded: number[]; economy: Economy };
@@ -87,6 +87,8 @@ export function usePrizeProgress() {
     buy: (id: string) => apply(e => buyItem(e, id)),
     use: (id: string, target?: number) => apply(e => useItem(e, id, target)),
     water: (target: number) => apply(e => waterPlant(e, target)),
+    manage: (target: ManageTarget, action: ManageAction) => apply(e => managePurchase(e, target, action)),
+    restore: (target: ManageTarget) => apply(e => restoreStored(e, target)),
     sell: (target: number) => apply(e => sellPlant(e, target)),
     sellPet: (id: string) => apply(e => sellPet(e, id)),
     adoptBird: () => apply(adoptBird),

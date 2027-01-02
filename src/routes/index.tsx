@@ -301,8 +301,8 @@ function Home() {
         </div>
       </section>
       <AnimalGames onWin={prizes.win} matchWins={prizes.progress.matchWins} nextSpecial={prizes.progress.won % 2 === 1} />
-      <ShopScene economy={economy} buy={prizes.buy} use={prizes.use} />
-      <GardenScene economy={economy} use={prizes.use} water={prizes.water} sell={prizes.sell} sellPet={prizes.sellPet} adoptBird={prizes.adoptBird} releaseBird={prizes.releaseBird} removeBirdhouse={prizes.removeBirdhouse} sellBirdhouse={prizes.sellBirdhouse} harvest={prizes.harvest} feed={prizes.feedAnimal} choose={prizes.chooseCompanion} snack={prizes.feedSnack} clear={prizes.clearCompanion} />
+      <ShopScene economy={economy} buy={prizes.buy} use={prizes.use} manage={prizes.manage} />
+      <GardenScene economy={economy} use={prizes.use} water={prizes.water} manage={prizes.manage} restore={prizes.restore} adoptBird={prizes.adoptBird} releaseBird={prizes.releaseBird} harvest={prizes.harvest} feed={prizes.feedAnimal} choose={prizes.chooseCompanion} snack={prizes.feedSnack} clear={prizes.clearCompanion} />
       <section id="game-selection" className="game-selection" aria-label="Game selection">
         <a className="back-button" href="#home" aria-label="Go back to HAPPY CECI">
           <span aria-hidden="true">←</span> Go back
@@ -324,7 +324,7 @@ function Home() {
           </a>
         </div>
       </section>
-      <GardenFollower economy={economy} clear={prizes.clearCompanion} snack={prizes.feedSnack} release={prizes.releaseBird} />
+      <GardenFollower manage={prizes.manage} economy={economy} clear={prizes.clearCompanion} snack={prizes.feedSnack} release={prizes.releaseBird} />
       {savedPet && !economy.companionPet && !economy.drawnPetHidden && (
         <aside ref={petMenu} className="saved-pet" aria-label="Your pet companion">
           <button

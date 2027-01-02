@@ -46,10 +46,10 @@ export const catalog: ShopItem[] = [
   { id: "lights", name: "Fairy lights", icon: "✨", kind: "decor", price: 700, rarity: "Epic", description: "Add a magical sparkle to your garden." },
 ];
 export function shopItem(id: string | null) { return catalog.find(item => item.id === id); }
-export type GardenPlant = { id: number; kind: string; growth: number; pot: string; tilled: boolean };
+export type GardenPlant = { id: number; kind: string; growth: number; pot: string; tilled: boolean; stored?: boolean };
 export const cravings = ["strawberry", "apple", "carrot", "corn"] as const;
 export type Craving = typeof cravings[number];
-export type GardenAnimal = { id: string; kind: string; growth: number; lastFed: number; paidPrice?: number; craving?: Craving };
+export type GardenAnimal = { id: string; kind: string; growth: number; lastFed: number; paidPrice?: number; craving?: Craving; stored?: boolean };
 const initialCraving = (id: string): Craving => cravings[[...id].reduce((total, char) => total + char.charCodeAt(0), 0) % cravings.length];
 const nextCraving = (food: Craving): Craving => cravings[(cravings.indexOf(food) + 1) % cravings.length];
 function isCraving(value: unknown): value is Craving {
@@ -64,16 +64,23 @@ const cravingDetails = {
 export function cravingInfo(food: Craving) { return cravingDetails[food]; }
 export type Economy = {
   coins: number; spentStars: number; owned: Record<string, number>; plants: GardenPlant[];
-  activePet: string | null; activeCan: string | null; activeDecor: string | null; nextPlantId: number;
-  gardenReady: boolean; food: Record<string, number>; animals: GardenAnimal[]; companionPet: string | null; drawnPetHidden: boolean;
+  activePet: string | null; activeCan: string | null; activeDecor: string | null; placedDecor?: string[]; nextPlantId: number;
+  gardenReady: boolean; gardenStored?: boolean; food: Record<string, number>; animals: GardenAnimal[]; companionPet: string | null; drawnPetHidden: boolean;
 };
 export type ActionResult = { ok: boolean; message: string };
 type Change = ActionResult & { next: Economy };
 export const emptyEconomy: Economy = { coins: STARTING_COINS, spentStars: 0, owned: {}, plants: [], activePet: null, activeCan: null, activeDecor: null, nextPlantId: 1, gardenReady: false, food: {}, animals: [], companionPet: null, drawnPetHidden: false };
 const starter = (): GardenPlant => ({ id: 1, kind: "daisy", growth: 0, pot: "", tilled: false });
 const clampInt = (value: unknown, max: number) => typeof value === "number" && Number.isSafeInteger(value) ? Math.max(0, Math.min(value, max)) : 0;
-export function hasGarden(e: Economy) { return !!e.owned.garden; }
-export function hasBloom(e: Economy) { return e.gardenReady || e.plants.some(plant => plant.growth >= MATURE); }
+export function decorationsPlaced(e: Economy): string[] {
+  const list = e.placedDecor ?? (e.activeDecor ? [e.activeDecor] : []);
+  return [...new Set(list)].filter(id => shopItem(id)?.kind === "decor" && !!e.owned[id]);
+}
+function withDecorations(e: Economy, ids: string[]): Economy {
+  return { ...e, placedDecor: ids, activeDecor: ids.at(-1) ?? null };
+}
+export function hasGarden(e: Economy) { return !!e.owned.garden && !e.gardenStored; }
+export function hasBloom(e: Economy) { return hasGarden(e) && (e.gardenReady || e.plants.some(plant => plant.growth >= MATURE)); }
 export function repeatable(item: ShopItem) { return ["pet", "plant", "pot", "supply"].includes(item.kind); }
 export function readEconomy(value: unknown, earnedStars: number): Economy {
   if (!value || typeof value !== "object") return emptyEconomy;
@@ -84,12 +91,12 @@ export function readEconomy(value: unknown, earnedStars: number): Economy {
     if (count) owned[item.id] = count;
   }
   const plants: GardenPlant[] = [];
-  if (owned.garden && Array.isArray(data.plants)) {
+  if (Array.isArray(data.plants)) {
     const ids = new Set<number>();
     for (const p of data.plants) {
       if (!p || !Number.isSafeInteger(p.id) || p.id < 1 || ids.has(p.id) || shopItem(p.kind)?.kind !== "plant") continue;
       ids.add(p.id);
-      plants.push({ id: p.id, kind: p.kind, growth: clampInt(p.growth, MATURE), pot: shopItem(p.pot)?.kind === "pot" ? p.pot : "", tilled: p.tilled === true });
+      plants.push({ id: p.id, kind: p.kind, growth: clampInt(p.growth, MATURE), pot: shopItem(p.pot)?.kind === "pot" ? p.pot : "", tilled: p.tilled === true, stored: p.stored === true || !owned.garden });
     }
   }
   if (owned.garden && !plants.length && !Array.isArray(data.plants)) plants.push(starter());
@@ -103,7 +110,7 @@ export function readEconomy(value: unknown, earnedStars: number): Economy {
       seen.add(pet.id);
       const price = shopItem(pet.kind)?.price ?? 0;
       const paidPrice = typeof pet.paidPrice === "number" && Number.isSafeInteger(pet.paidPrice) ? clampInt(pet.paidPrice, price) : price;
-      animals.push({ id: pet.id, kind: pet.kind, growth: clampInt(pet.growth, PET_MATURE), lastFed: clampInt(pet.lastFed, Date.now()), paidPrice, craving: isCraving(pet.craving) ? pet.craving : initialCraving(pet.id) });
+      animals.push({ id: pet.id, kind: pet.kind, growth: clampInt(pet.growth, PET_MATURE), lastFed: clampInt(pet.lastFed, Date.now()), paidPrice, craving: isCraving(pet.craving) ? pet.craving : initialCraving(pet.id), stored: pet.stored === true });
     }
   } else {
     // Older saves had only one animal of each kind. Keep its original ID and growth.
@@ -119,11 +126,12 @@ export function readEconomy(value: unknown, earnedStars: number): Economy {
       else delete owned[item.id];
     }
   }
-  const petId = (id: unknown) => typeof id === "string" && animals.some(pet => pet.id === id) ? id : null;
-  return { gardenReady: !!owned.garden && (data.gardenReady === true || plants.some(p => p.growth >= MATURE)),
+  const placedDecor = Array.isArray(data.placedDecor) ? [...new Set(data.placedDecor.filter(id => typeof id === "string" && active(id, "decor")))] : data.activeDecor && active(data.activeDecor, "decor") ? [data.activeDecor] : [];
+  const petId = (id: unknown) => typeof id === "string" && animals.some(pet => pet.id === id && !pet.stored) ? id : null;
+  return { gardenReady: data.gardenReady === true || plants.some(p => p.growth >= MATURE), gardenStored: !!owned.garden && data.gardenStored === true,
     food, animals, companionPet: petId(data.companionPet), drawnPetHidden: !!petId(data.companionPet),
     coins: clampInt(data.coins, MAX_COINS), spentStars: clampInt(data.spentStars, earnedStars), owned, plants,
-    activePet: petId(data.activePet), activeCan: active(data.activeCan, "can"), activeDecor: active(data.activeDecor, "decor"),
+    activePet: petId(data.activePet), activeCan: active(data.activeCan, "can"), activeDecor: placedDecor.at(-1) ?? null, placedDecor,
     nextPlantId: plants.reduce((max, p) => Math.max(max, p.id + 1), Math.max(1, clampInt(data.nextPlantId, Number.MAX_SAFE_INTEGER - 1))) };
 }
 const fail = (e: Economy, message: string): Change => ({ next: e, ok: false, message });
@@ -146,7 +154,10 @@ export function buyItem(e: Economy, id: string): Change {
   const blocked = purchaseBlock(e, item);
   if (blocked) return fail(e, blocked);
   const next: Economy = { ...e, coins: e.coins - item.price, owned: { ...e.owned, [id]: (e.owned[id] || 0) + 1 } };
-  if (item.kind === "garden") { next.plants = [starter()]; next.nextPlantId = 2; next.gardenReady = false; }
+  if (item.kind === "garden") {
+    next.gardenStored = false;
+    if (!e.plants.length && !e.gardenReady) { next.plants = [{ ...starter(), id: e.nextPlantId }]; next.nextPlantId = e.nextPlantId + 1; }
+  }
   if (item.kind === "pet") {
     let serial = next.owned[id];
     let petId = serial === 1 ? id : id + "-" + serial;
@@ -157,7 +168,7 @@ export function buyItem(e: Economy, id: string): Change {
   return success(next, item.name + " is yours!");
 }
 export function adoptBird(e: Economy): Change {
-  if (!hasGarden(e) || e.activeDecor !== "birdhouse" || !e.owned.birdhouse) return fail(e, "Place your birdhouse in the garden first!");
+  if (!hasGarden(e) || !decorationsPlaced(e).includes("birdhouse") || !e.owned.birdhouse) return fail(e, "Place your birdhouse in the garden first!");
   let serial = (e.owned.bird || 0) + 1;
   let id = serial === 1 ? "bird" : "bird-" + serial;
   while (e.animals.some(animal => animal.id === id)) id = "bird-" + (++serial);
@@ -167,7 +178,7 @@ export function adoptBird(e: Economy): Change {
 }
 export function waterPlant(e: Economy, target: number): Change {
   const plant = e.plants.find(p => p.id === target);
-  if (!plant || !hasGarden(e)) return fail(e, "Choose a plant first!");
+  if (!plant || plant.stored || !hasGarden(e)) return fail(e, "Choose a plant first!");
   if (plant.growth >= MATURE) return fail(e, "This plant is fully grown!");
   const growth = Math.min(MATURE, plant.growth + (shopItem(e.activeCan)?.boost ?? 1));
   return success({ ...e, gardenReady: hasBloom(e) || growth === MATURE, plants: e.plants.map(p => p.id === target ? { ...p, growth } : p) }, growth === MATURE ? "Your plant is glowing! New garden items are unlocked." : "Your plant grew!");
@@ -175,6 +186,7 @@ export function waterPlant(e: Economy, target: number): Change {
 export function useItem(e: Economy, id: string, target?: number): Change {
   const item = shopItem(id);
   if (!item || !e.owned[id]) return fail(e, "Buy this item first!");
+  if (item.kind === "garden") return success({ ...e, gardenStored: false }, "Your garden is ready!");
   if (item.kind === "pet") {
     const pet = e.animals.filter(p => p.kind === id).at(-1);
     return pet ? chooseCompanion(e, pet.id) : fail(e, "Buy this animal first!");
@@ -182,15 +194,18 @@ export function useItem(e: Economy, id: string, target?: number): Change {
   if (!hasGarden(e)) return fail(e, "Buy a garden first!");
   if (item.kind === "can") return success({ ...e, activeCan: id }, item.name + " is ready to water!");
   if (item.kind === "decor") {
-    const removingHouse = e.activeDecor === "birdhouse" && id !== "birdhouse";
-    const next = removingHouse ? releaseAllBirds(e) : e;
-    return success({ ...next, activeDecor: id }, "Your garden is decorated!" + (removingHouse ? " All the birds flew away!" : ""));
+    const ids = decorationsPlaced(e);
+    return success(withDecorations(e, ids.includes(id) ? ids : [...ids, id]), item.name + " is in your garden!");
   }
   const consume = () => ({ ...e.owned, [id]: e.owned[id] - 1 });
   if (item.kind === "plant") return success({ ...e, owned: consume(), plants: [...e.plants, { id: e.nextPlantId, kind: id, growth: 0, pot: "", tilled: false }], nextPlantId: e.nextPlantId + 1 }, item.name + " planted!");
   const plant = e.plants.find(p => p.id === target);
-  if (!plant) return fail(e, "Select a plant first!");
-  if (item.kind === "pot") return success({ ...e, owned: consume(), plants: e.plants.map(p => p.id === target ? { ...p, pot: id } : p) }, item.name + " is on your plant!");
+  if (!plant || plant.stored) return fail(e, "Select a plant first!");
+  if (item.kind === "pot") {
+    const owned = consume();
+    if (plant.pot) owned[plant.pot] = (owned[plant.pot] || 0) + 1;
+    return success({ ...e, owned, plants: e.plants.map(p => p.id === target ? { ...p, pot: id } : p) }, item.name + " is on your plant!");
+  }
   if (item.kind === "supply" || item.kind === "tool") {
     if (plant.growth >= MATURE) return fail(e, "This plant is already fully grown.");
     if (item.kind === "tool" && plant.tilled) return fail(e, "You already loosened this plant's soil.");
@@ -210,7 +225,7 @@ export function petInfo(e: Economy, id: string | null) {
   const item = animal && shopItem(animal.kind);
   if (!animal || !item || item.kind !== "pet") return null;
   const grown = animal.growth >= PET_MATURE;
-  return { ...item, ...(grown ? adultPets[item.id] : {}), id: animal.id, animalKind: animal.kind, growth: animal.growth, lastFed: animal.lastFed, paidPrice: animal.paidPrice ?? item.price, craving: animal.craving ?? initialCraving(animal.id), grown };
+  return { ...item, ...(grown ? adultPets[item.id] : {}), id: animal.id, animalKind: animal.kind, growth: animal.growth, lastFed: animal.lastFed, paidPrice: animal.paidPrice ?? item.price, craving: animal.craving ?? initialCraving(animal.id), stored: !!animal.stored, grown };
 }
 function removeAnimal(e: Economy, id: string, kind: string): Economy {
   const animals = e.animals.filter(animal => animal.id !== id);
@@ -224,7 +239,7 @@ function removeAnimal(e: Economy, id: string, kind: string): Economy {
 }
 export function sellPet(e: Economy, id: string): Change {
   const pet = petInfo(e, id);
-  if (!hasGarden(e) || !pet) return fail(e, "Choose an animal in your garden first.");
+  if (!pet) return fail(e, "Choose an animal first.");
   const price = pet.paidPrice;
   if (e.coins + price > MAX_COINS) return fail(e, "Spend some coins first so your wallet has room.");
   return success({ ...removeAnimal(e, id, pet.animalKind), coins: e.coins + price },
@@ -234,18 +249,18 @@ function releaseAllBirds(e: Economy): Economy {
   return e.animals.filter(animal => animal.kind === "bird").reduce((next, bird) => removeAnimal(next, bird.id, "bird"), e);
 }
 export function removeBirdhouse(e: Economy): Change {
-  if (!e.owned.birdhouse || e.activeDecor !== "birdhouse") return fail(e, "Your birdhouse is not in the garden.");
-  return success({ ...releaseAllBirds(e), activeDecor: null }, "Birdhouse is back in your garden bag. All the birds flew away!");
+  if (!e.owned.birdhouse || !decorationsPlaced(e).includes("birdhouse")) return fail(e, "Your birdhouse is not in the garden.");
+  return success(withDecorations(releaseAllBirds(e), decorationsPlaced(e).filter(id => id !== "birdhouse")), "Birdhouse is back in your garden bag. All the birds flew away!");
 }
 export function sellBirdhouse(e: Economy): Change {
   if (!e.owned.birdhouse) return fail(e, "You do not own a birdhouse.");
   const price = shopItem("birdhouse")!.price;
   if (e.coins + price > MAX_COINS) return fail(e, "Spend some coins first so your wallet has room.");
-  const removingHouse = e.activeDecor === "birdhouse";
+  const removingHouse = decorationsPlaced(e).includes("birdhouse");
   const next = removingHouse ? releaseAllBirds(e) : e;
   const owned = { ...next.owned };
   delete owned.birdhouse;
-  return success({ ...next, owned, coins: e.coins + price, activeDecor: removingHouse ? null : e.activeDecor },
+  return success({ ...withDecorations(next, decorationsPlaced(e).filter(id => id !== "birdhouse")), owned, coins: e.coins + price },
     "Birdhouse returned to the shop. You got " + price + " coins back!" + (removingHouse ? " All the birds flew away!" : ""));
 }
 export function releaseBird(e: Economy, id: string): Change {
@@ -254,39 +269,39 @@ export function releaseBird(e: Economy, id: string): Change {
   return success(removeAnimal(e, id, pet.animalKind), pet.name + " flew away into the sky!");
 }
 export function salePrice(plant: GardenPlant) {
-  return Math.round((shopItem(plant.kind)?.price ?? 0) * 1.5);
+  return Math.round((shopItem(plant.kind)?.price ?? 0) * (plant.growth >= MATURE ? 1.5 : 1));
 }
 export function sellPlant(e: Economy, target: number): Change {
   const plant = e.plants.find(p => p.id === target);
   if (!plant) return fail(e, "Select a plant first.");
-  if (plant.growth < MATURE) return fail(e, "Grow your plant before selling it!");
+  if (!e.gardenReady && plant.growth < MATURE && e.plants.length === 1) return fail(e, "Grow your first flower before selling it.");
   const price = salePrice(plant);
   if (e.coins + price > MAX_COINS) return fail(e, "Spend some coins first so your wallet has room.");
   const owned = { ...e.owned };
   if (plant.pot) owned[plant.pot] = (owned[plant.pot] || 0) + 1;
-  return success({ ...e, gardenReady: true, coins: e.coins + price, owned, plants: e.plants.filter(p => p.id !== target) },
+  return success({ ...e, gardenReady: e.gardenReady || plant.growth >= MATURE, coins: e.coins + price, owned, plants: e.plants.filter(p => p.id !== target) },
     "Sold " + shopItem(plant.kind)?.name + " for " + price + " coins!");
 }
 export function harvestPlant(e: Economy, target: number): Change {
   const plant = e.plants.find(p => p.id === target);
   const item = plant && shopItem(plant.kind);
-  if (!plant || !item?.food || plant.growth < MATURE) return fail(e, "Grow a food plant until it glows first!");
+  if (!plant || plant.stored || !item?.food || plant.growth < MATURE) return fail(e, "Grow a food plant until it glows first!");
   return success({ ...e, gardenReady: true, food: { ...e.food, [item.id]: (e.food[item.id] || 0) + 1 }, plants: e.plants.map(p => p.id === target ? { ...p, growth: 0 } : p) },
     "Harvested " + item.name + "! Tap a garden animal to feed it.");
 }
 export function availableFood(e: Economy, id: string) {
-  return (e.food[id] || 0) + e.plants.filter(p => p.kind === id && p.growth >= MATURE).length;
+  return (e.food[id] || 0) + (hasGarden(e) ? e.plants.filter(p => !p.stored && p.kind === id && p.growth >= MATURE).length : 0);
 }
 export function feedAnimal(e: Economy, id: string, foodId: string): Change {
   const pet = petInfo(e, id);
   const food = shopItem(foodId);
-  if (!hasGarden(e) || !pet) return fail(e, "Choose an animal in your garden!");
+  if (!hasGarden(e) || !pet || pet.stored) return fail(e, "Choose an animal in your garden!");
   if (!food?.food || availableFood(e, foodId) < 1) return fail(e, "Grow some food in your garden first.");
   const nextFood = { ...e.food };
   let plants = e.plants;
   if (nextFood[foodId] > 0) nextFood[foodId] -= 1;
   else {
-    const ripe = plants.find(p => p.kind === foodId && p.growth >= MATURE);
+    const ripe = plants.find(p => !p.stored && p.kind === foodId && p.growth >= MATURE);
     if (!ripe) return fail(e, "This food is not ripe yet.");
     plants = plants.map(p => p.id === ripe.id ? { ...p, growth: 0 } : p);
   }
@@ -302,7 +317,7 @@ export function feedAnimal(e: Economy, id: string, foodId: string): Change {
 export function chooseCompanion(e: Economy, id: string): Change {
   const pet = petInfo(e, id);
   if (!pet) return fail(e, "Choose an animal first!");
-  return success({ ...e, companionPet: id, activePet: id, drawnPetHidden: true }, pet.name + " will follow you around the games!");
+  return success({ ...e, animals: e.animals.map(a => a.id === id ? { ...a, stored: false } : a), companionPet: id, activePet: id, drawnPetHidden: true }, pet.name + " will follow you around the games!");
 }
 export function clearCompanion(e: Economy): Change {
   return success({ ...e, companionPet: null, activePet: null, drawnPetHidden: false }, "Your animal has stopped following you and is back in the garden.");
@@ -323,7 +338,7 @@ export function takeFruit(e: Economy, foodId: Craving): Change {
   if ((e.food[foodId] || 0) > 0) {
     return success({ ...e, food: { ...e.food, [foodId]: e.food[foodId] - 1 } }, "Your pet enjoyed " + food.article + "!");
   }
-  const ripe = e.plants.find(p => p.kind === foodId && p.growth >= MATURE);
+  const ripe = e.plants.find(p => !p.stored && p.kind === foodId && p.growth >= MATURE);
   if (!ripe) return fail(e, missing);
   return success({ ...e, gardenReady: hasBloom(e), plants: e.plants.map(p => p.id === ripe.id ? { ...p, growth: 0 } : p) }, "Your pet enjoyed " + food.article + "!");
 }
@@ -342,3 +357,77 @@ export function feedCompanion(e: Economy, now: number = Date.now()): Change {
 }
 
 
+
+// One management menu for displayed items, stored items, and the garden itself.
+export type ManageTarget = { kind: "plant" | "pot"; id: number } | { kind: "item"; id: string } | { kind: "pet"; id: string; following?: boolean };
+export type ManageAction = "take" | "sale";
+export function managedItem(e: Economy, target: ManageTarget): { name: string; price: number; stored: boolean; saleBlocked?: string } | null {
+  if (target.kind === "pet") {
+    const p = petInfo(e, target.id);
+    return p ? { name: p.name, price: p.paidPrice, stored: p.stored } : null;
+  }
+  if (target.kind === "plant" || target.kind === "pot") {
+    const p = e.plants.find(p => p.id === target.id);
+    if (!p) return null;
+    const item = shopItem(target.kind === "pot" ? p.pot : p.kind);
+    return item ? { name: item.name, price: target.kind === "pot" ? item.price : salePrice(p), stored: target.kind === "plant" && !!p.stored, saleBlocked: target.kind === "plant" && !e.gardenReady && p.growth < MATURE && e.plants.length === 1 ? "Grow your first flower before selling it." : undefined } : null;
+  }
+  const item = shopItem(target.id as string);
+  if (!item || !e.owned[item.id] || item.kind === "pet") return null;
+  const active = item.kind === "garden" ? hasGarden(e) : e.activeCan === item.id || decorationsPlaced(e).includes(item.id);
+  return { name: item.name, price: item.price, stored: !active };
+}
+export function restoreStored(e: Economy, target: ManageTarget): Change {
+  if (!hasGarden(e)) return fail(e, "Put your garden back first!");
+  if (target.kind === "plant") {
+    const p = e.plants.find(p => p.id === target.id && p.stored);
+    return p ? success({ ...e, plants: e.plants.map(x => x.id === p.id ? { ...x, stored: false } : x) }, shopItem(p.kind)?.name + " is back in your garden!") : fail(e, "This plant is already in the garden.");
+  }
+  if (target.kind === "pet") {
+    const p = petInfo(e, target.id);
+    return p?.stored ? success({ ...e, animals: e.animals.map(x => x.id === p.id ? { ...x, stored: false } : x) }, p.name + " is back in your garden!") : fail(e, "This animal is already in the garden.");
+  }
+  return fail(e, "Choose a stored plant or animal.");
+}
+export function managePurchase(e: Economy, target: ManageTarget, action: ManageAction): Change {
+  const info = managedItem(e, target);
+  if (!info) return fail(e, "This item is no longer available.");
+  if (action === "sale" && info.saleBlocked) return fail(e, info.saleBlocked);
+  if (action === "sale" && e.coins + info.price > MAX_COINS) return fail(e, "Spend some coins first so your wallet has room.");
+  if (action === "take" && info.stored) return fail(e, "This item is already in your bag.");
+  if (target.kind === "plant") {
+    if (action === "sale") return sellPlant(e, target.id);
+    return success({ ...e, plants: e.plants.map(p => p.id === target.id ? { ...p, stored: true } : p) }, info.name + " is safe in your bag.");
+  }
+  if (target.kind === "pet") {
+    if (action === "sale") return sellPet(e, target.id);
+    const wasCompanion = e.companionPet === target.id;
+    const returnToGarden = wasCompanion && target.following === true;
+    // A following animal goes back to the garden first; a garden animal goes into storage.
+    return success({ ...e, animals: e.animals.map(p => p.id === target.id ? { ...p, stored: !returnToGarden } : p),
+      companionPet: wasCompanion ? null : e.companionPet, activePet: e.activePet === target.id ? null : e.activePet,
+      drawnPetHidden: wasCompanion ? false : e.drawnPetHidden }, returnToGarden ? info.name + " is back in your garden." : info.name + " is safe in your bag.");
+  }
+  if (target.kind === "pot") {
+    const p = e.plants.find(p => p.id === target.id)!;
+    const owned = { ...e.owned };
+    if (action === "take") owned[p.pot] = (owned[p.pot] || 0) + 1;
+    return success({ ...e, owned, plants: e.plants.map(x => x.id === p.id ? { ...x, pot: "" } : x), coins: e.coins + (action === "sale" ? info.price : 0) },
+      action === "sale" ? info.name + " sold for " + info.price + " coins!" : info.name + " is back in your bag.");
+  }
+  const id = target.id as string;
+  if (id === "birdhouse") return action === "take" ? removeBirdhouse(e) : sellBirdhouse(e);
+  if (id === "garden") {
+    if (action === "take") return success({ ...e, gardenStored: true }, "Your garden is put away. Restore it from the shop whenever you like.");
+    const owned = { ...e.owned }; delete owned.garden;
+    return success({ ...e, owned, coins: e.coins + info.price, gardenStored: false,
+      activeCan: null, activeDecor: null, placedDecor: [], plants: e.plants.map(p => ({ ...p, stored: true })),
+      animals: e.animals.map(p => ({ ...p, stored: true })), companionPet: null, activePet: null, drawnPetHidden: false },
+      "Garden sold for " + info.price + " coins. Your plants, animals and tools are safe in storage.");
+  }
+  const next = { ...withDecorations(e, decorationsPlaced(e).filter(x => x !== id)), activeCan: e.activeCan === id ? null : e.activeCan };
+  if (action === "take") return success(next, info.name + " is back in your bag.");
+  const owned = { ...e.owned };
+  if (owned[id] > 1) owned[id]--; else delete owned[id];
+  return success({ ...next, owned, coins: e.coins + info.price }, info.name + " sold for " + info.price + " coins!");
+}
