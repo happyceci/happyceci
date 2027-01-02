@@ -673,38 +673,43 @@ body {
 }
 
 
-/* The saved drawing occasionally wanders a little, then rests. */
+/* Every owned or drawn companion walks, hops and rests briefly. */
 .saved-pet {
-  --pet-walk: clamp(48px, 13vw, 168px);
+  --pet-walk: clamp(50px, 19vw, 220px);
   transform-origin: center bottom;
-  animation: pet-little-walk 18s ease-in-out infinite;
+  animation: pet-little-walk 8s ease-in-out infinite;
 }
-.saved-pet:hover,
-.saved-pet:focus-within,
+.saved-pet:has(:focus-visible),
+.saved-pet:has(:active),
 .saved-pet:has(.saved-pet-actions) {
   animation-play-state: paused;
 }
+@media (hover: hover) and (pointer: fine) {
+  .saved-pet:hover { animation-play-state: paused; }
+}
 @keyframes pet-little-walk {
-  0%, 24%, 100% { transform: translate(0, 0); }
-  28% { transform: translate(calc(var(--pet-walk) * -.25), -10px) rotate(-4deg); }
-  31% { transform: translate(calc(var(--pet-walk) * -.45), 0) rotate(0); }
-  35% { transform: translate(calc(var(--pet-walk) * -.75), -10px) rotate(-4deg); }
-  39%, 53% { transform: translate(calc(var(--pet-walk) * -1), 0) rotate(0); }
-  57% { transform: translate(calc(var(--pet-walk) * -.7), -10px) rotate(4deg); }
-  61% { transform: translate(calc(var(--pet-walk) * -.5), 0) rotate(0); }
-  65% { transform: translate(calc(var(--pet-walk) * -.23), -10px) rotate(4deg); }
-  69%, 82% { transform: translate(0, 0); }
-  85% { transform: translate(0, -9px) rotate(-3deg); }
-  89% { transform: translate(0, 0); }
+  0%, 5%, 100% { transform: translate(0, 0); }
+  12% { transform: translate(calc(var(--pet-walk) * -.2), -10px) rotate(-4deg); }
+  19% { transform: translate(calc(var(--pet-walk) * -.4), 0) rotate(0); }
+  26% { transform: translate(calc(var(--pet-walk) * -.65), -10px) rotate(-4deg); }
+  34%, 43% { transform: translate(calc(var(--pet-walk) * -1), 0) rotate(0); }
+  50% { transform: translate(calc(var(--pet-walk) * -.8), -10px) rotate(4deg); }
+  57% { transform: translate(calc(var(--pet-walk) * -.6), 0) rotate(0); }
+  64% { transform: translate(calc(var(--pet-walk) * -.4), -10px) rotate(4deg); }
+  71% { transform: translate(calc(var(--pet-walk) * -.2), 0) rotate(0); }
+  78% { transform: translate(0, -9px) rotate(3deg); }
+  85%, 91% { transform: translate(0, 0); }
 }
 .home-page:has(.studio-stage:target) .saved-pet {
   animation-name: pet-studio-wiggle;
+  animation-duration: 3.2s;
 }
 @keyframes pet-studio-wiggle {
-  0%, 35%, 47%, 82%, 100% { transform: translate(0, 0); }
-  39% { transform: translate(-3px, 3px) rotate(-4deg); }
-  43% { transform: translate(0, 6px) rotate(4deg); }
-  87% { transform: translate(-3px, 4px) rotate(-3deg); }
+  0%, 25%, 50%, 75%, 100% { transform: translate(0, 0); }
+  12% { transform: translate(-5px, 3px) rotate(-5deg); }
+  37% { transform: translate(0, 6px) rotate(5deg); }
+  62% { transform: translate(-5px, 3px) rotate(-3deg); }
+  87% { transform: translate(0, 4px) rotate(4deg); }
 }
 @media (prefers-reduced-motion: reduce) {
   .saved-pet { animation: none !important; }
@@ -1376,10 +1381,17 @@ body {
   height: calc(var(--pet-size) + 20px);
   transform-origin: center bottom;
 }
-.garden-animal-walker:hover, .garden-animal-walker:focus-visible, .garden-animal-walker.animal-selected { animation-play-state: paused; z-index: 3; }
-.garden-animal-walker.animal-selected .garden-pet-steps,
-.garden-animal-walker:hover .garden-pet-steps,
-.garden-animal-walker:focus-visible .garden-pet-steps { animation-play-state: paused; }
+/* Individual speeds and step rhythms keep the whole garden lively. */
+.garden-animal-walker { animation-duration: 13s; }
+.garden-animal-walker:nth-child(3n+2) { animation-duration: 16s; }
+.garden-animal-walker:nth-child(3n+3) { animation-duration: 19s; }
+.garden-animal-walker:nth-child(3n+2) .garden-pet-steps { animation-duration: .65s; }
+.garden-animal-walker:nth-child(3n+3) .garden-pet-steps { animation-duration: .45s; }
+.garden-animal-walker.animal-selected { animation-play-state: paused; z-index: 3; }
+@media (hover: hover) and (pointer: fine) {
+  .garden-animal-walker:hover { animation-play-state: paused; z-index: 3; }
+  .garden-animal-walker:hover .garden-pet-steps { animation-play-state: paused; }
+}
 .garden-animal-body { display: block; transform: scale(var(--grown-scale)); transform-origin: center bottom; }
 .garden-animal-walker.animal-selected .garden-pet-shadow { background: #507a3460; box-shadow: 0 0 0 3px #fff4a9; }
 .garden-animal-walker:focus-visible { outline: 3px solid #527f37; border-radius: 14px; outline-offset: 3px; }
@@ -1429,7 +1441,9 @@ body {
 .pet-hunger-bubble:hover, .garden-hunger-bubble:hover { background: #ffe4e5; }
 .pet-hunger-bubble:focus-visible, .garden-hunger-bubble:focus-visible, .garden-animal-tap:focus-visible { outline: 3px solid #a43f75; outline-offset: 3px; }
 .pet-full-label { display: block; text-align: center; border-radius: 8px; padding: 7px; background: #edf9e2; color: #4b783e; font-size: .86rem; font-weight: 800; }
-.garden-following-pet:has(.pet-hunger-bubble):hover { animation-play-state: paused; }
+@media (hover: hover) and (pointer: fine) {
+  .garden-following-pet:has(.pet-hunger-bubble):hover { animation-play-state: paused; }
+}
 .home-page:has(.studio-stage:target) .garden-following-pet .pet-hunger-bubble { top: auto; bottom: -29px; width: 35px; height: 35px; font-size: 1.1rem; }
 .garden-animal-path { height: calc((var(--pet-size) + 54px) * var(--lanes)); }
 .garden-animal-walker {
@@ -1442,9 +1456,11 @@ body {
   background: transparent; padding: 0; font: inherit; line-height: 1; color: inherit; border-radius: 12px;
 }
 .garden-hunger-bubble { top: -22px; right: -6px; width: 40px; height: 40px; font-size: 1.25rem; }
-.garden-animal-walker:focus-within { animation-play-state: paused; z-index: 3; }
-.garden-animal-walker:focus-within .garden-pet-steps { animation-play-state: paused; }
-.garden-animal-walker:has(.garden-hunger-bubble:hover) { animation-play-state: paused; z-index: 3; }
+ .garden-animal-walker:has(:focus-visible) { animation-play-state: paused; z-index: 3; }
+.garden-animal-walker:has(:focus-visible) .garden-pet-steps { animation-play-state: paused; }
+@media (hover: hover) and (pointer: fine) {
+  .garden-animal-walker:has(.garden-hunger-bubble:hover) { animation-play-state: paused; z-index: 3; }
+}
 .garden-animal-walker .garden-animal-plus { left: 30%; top: -5px; pointer-events: none; }
 
 /* Unaffordable stock loses its colors, but owned items can still be used. */
@@ -1477,3 +1493,8 @@ body {
 .garden-animal-walker:has(.garden-hunger-bubble:active) { animation-play-state: paused; }
 .garden-animal-tap, .garden-hunger-bubble, .pet-hunger-bubble, .garden-following-toggle { touch-action: manipulation; }
 .restore-drawing { min-height: 66px; font-size: 1rem; }
+
+/* The selling place is the only page where companions and stock stand still. */
+.home-page:has(.shop-stage:target) .saved-pet,
+.shop-stage .shop-item-icon,
+.shop-stage .shop-pet-companion { animation: none; transform: none; }
