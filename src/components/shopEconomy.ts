@@ -46,7 +46,14 @@ export const catalog: ShopItem[] = [
 ];
 export function shopItem(id: string | null) { return catalog.find(item => item.id === id); }
 export type GardenPlant = { id: number; kind: string; growth: number; pot: string; tilled: boolean };
-export type GardenAnimal = { id: string; kind: string; growth: number; lastFed: number; paidPrice?: number };
+export type Craving = "strawberry" | "apple";
+export type GardenAnimal = { id: string; kind: string; growth: number; lastFed: number; paidPrice?: number; craving?: Craving };
+const initialCraving = (id: string): Craving => [...id].reduce((total, char) => total + char.charCodeAt(0), 0) % 3 === 0 ? "apple" : "strawberry";
+const nextCraving = (food: Craving): Craving => food === "apple" ? "strawberry" : "apple";
+export function cravingInfo(food: Craving) {
+  return food === "apple" ? { id: food, name: "Apple", icon: "🍎", article: "an apple", plural: "apples" }
+    : { id: food, name: "Strawberry", icon: "🍓", article: "a strawberry", plural: "strawberries" };
+}
 export type Economy = {
   coins: number; spentStars: number; owned: Record<string, number>; plants: GardenPlant[];
   activePet: string | null; activeCan: string | null; activeDecor: string | null; nextPlantId: number;
@@ -88,12 +95,12 @@ export function readEconomy(value: unknown, earnedStars: number): Economy {
       seen.add(pet.id);
       const price = shopItem(pet.kind)?.price ?? 0;
       const paidPrice = typeof pet.paidPrice === "number" && Number.isSafeInteger(pet.paidPrice) ? clampInt(pet.paidPrice, price) : price;
-      animals.push({ id: pet.id, kind: pet.kind, growth: clampInt(pet.growth, PET_MATURE), lastFed: clampInt(pet.lastFed, Date.now()), paidPrice });
+      animals.push({ id: pet.id, kind: pet.kind, growth: clampInt(pet.growth, PET_MATURE), lastFed: clampInt(pet.lastFed, Date.now()), paidPrice, craving: pet.craving === "apple" || pet.craving === "strawberry" ? pet.craving : initialCraving(pet.id) });
     }
   } else {
     // Older saves had only one animal of each kind. Keep its original ID and growth.
     for (const item of catalog) if (item.kind === "pet" && owned[item.id]) {
-      animals.push({ id: item.id, kind: item.id, growth: clampInt(data.petGrowth?.[item.id], PET_MATURE), lastFed: 0 });
+      animals.push({ id: item.id, kind: item.id, growth: clampInt(data.petGrowth?.[item.id], PET_MATURE), lastFed: 0, craving: initialCraving(item.id) });
     }
   }
   for (const item of catalog) {
@@ -136,7 +143,7 @@ export function buyItem(e: Economy, id: string): Change {
     let serial = next.owned[id];
     let petId = serial === 1 ? id : id + "-" + serial;
     while (e.animals.some(pet => pet.id === petId)) petId = id + "-" + (++serial);
-    next.animals = [...e.animals, { id: petId, kind: id, growth: 0, lastFed: 0, paidPrice: item.price }];
+    next.animals = [...e.animals, { id: petId, kind: id, growth: 0, lastFed: 0, paidPrice: item.price, craving: initialCraving(petId) }];
     if (!next.activePet) next.activePet = petId;
   }
   return success(next, item.name + " is yours!");
@@ -146,7 +153,7 @@ export function adoptBird(e: Economy): Change {
   let serial = (e.owned.bird || 0) + 1;
   let id = serial === 1 ? "bird" : "bird-" + serial;
   while (e.animals.some(animal => animal.id === id)) id = "bird-" + (++serial);
-  const animals = [...e.animals, { id, kind: "bird", growth: 0, lastFed: 0, paidPrice: 0 }];
+  const animals = [...e.animals, { id, kind: "bird", growth: 0, lastFed: 0, paidPrice: 0, craving: initialCraving(id) }];
   return success({ ...e, animals, owned: { ...e.owned, bird: (e.owned.bird || 0) + 1 }, companionPet: id, activePet: id, drawnPetHidden: true },
     "Your new bird is your pet and will follow you around the games!");
 }
@@ -191,22 +198,30 @@ export function petInfo(e: Economy, id: string | null) {
   const item = animal && shopItem(animal.kind);
   if (!animal || !item || item.kind !== "pet") return null;
   const grown = animal.growth >= PET_MATURE;
-  return { ...item, ...(grown ? adultPets[item.id] : {}), id: animal.id, animalKind: animal.kind, growth: animal.growth, lastFed: animal.lastFed, paidPrice: animal.paidPrice ?? item.price, grown };
+  return { ...item, ...(grown ? adultPets[item.id] : {}), id: animal.id, animalKind: animal.kind, growth: animal.growth, lastFed: animal.lastFed, paidPrice: animal.paidPrice ?? item.price, craving: animal.craving ?? initialCraving(animal.id), grown };
+}
+function removeAnimal(e: Economy, id: string, kind: string): Economy {
+  const animals = e.animals.filter(animal => animal.id !== id);
+  const owned = { ...e.owned };
+  const remaining = animals.filter(animal => animal.kind === kind).length;
+  if (remaining) owned[kind] = remaining;
+  else delete owned[kind];
+  const companionPet = e.companionPet === id ? null : e.companionPet;
+  const activePet = e.activePet === id ? companionPet : e.activePet;
+  return { ...e, animals, owned, companionPet, activePet, drawnPetHidden: !!companionPet };
 }
 export function sellPet(e: Economy, id: string): Change {
   const pet = petInfo(e, id);
   if (!hasGarden(e) || !pet) return fail(e, "Choose an animal in your garden first.");
   const price = pet.paidPrice;
   if (e.coins + price > MAX_COINS) return fail(e, "Spend some coins first so your wallet has room.");
-  const animals = e.animals.filter(animal => animal.id !== id);
-  const owned = { ...e.owned };
-  const remaining = animals.filter(animal => animal.kind === pet.animalKind).length;
-  if (remaining) owned[pet.animalKind] = remaining;
-  else delete owned[pet.animalKind];
-  const companionPet = e.companionPet === id ? null : e.companionPet;
-  const activePet = e.activePet === id ? companionPet : e.activePet;
-  return success({ ...e, coins: e.coins + price, animals, owned, companionPet, activePet, drawnPetHidden: !!companionPet },
+  return success({ ...removeAnimal(e, id, pet.animalKind), coins: e.coins + price },
     pet.name + " returned to the shop." + (price > 0 ? " You got " + price + " coins back!" : " This bird was adopted for free."));
+}
+export function releaseBird(e: Economy, id: string): Change {
+  const pet = petInfo(e, id);
+  if (!pet || pet.animalKind !== "bird") return fail(e, "Choose a bird first.");
+  return success(removeAnimal(e, id, pet.animalKind), pet.name + " flew away into the sky!");
 }
 export function salePrice(plant: GardenPlant) {
   return Math.round((shopItem(plant.kind)?.price ?? 0) * 1.5);
@@ -246,7 +261,11 @@ export function feedAnimal(e: Economy, id: string, foodId: string): Change {
     plants = plants.map(p => p.id === ripe.id ? { ...p, growth: 0 } : p);
   }
   const growth = Math.min(PET_MATURE, pet.growth + 1);
-  const next = { ...e, gardenReady: hasBloom(e), food: nextFood, plants, animals: e.animals.map(animal => animal.id === id ? { ...animal, growth, lastFed: Date.now() } : animal) };
+  const satisfiesCraving = foodId === pet.craving;
+  const next = { ...e, gardenReady: hasBloom(e), food: nextFood, plants, animals: e.animals.map(animal => animal.id === id ? {
+    ...animal, growth, lastFed: satisfiesCraving ? Date.now() : animal.lastFed,
+    craving: satisfiesCraving ? nextCraving(pet.craving) : pet.craving,
+  } : animal) };
   const name = petInfo(next, id)?.name ?? pet.name;
   return success(next, growth >= PET_MATURE && !pet.grown ? name + " is fully grown!" : pet.grown ? name + " enjoyed the food!" : pet.name + " grew a little bigger!");
 }
@@ -266,24 +285,27 @@ export function chooseDrawnPet(e: Economy): Change {
 export function isHungry(pet: { lastFed: number }, now: number = Date.now()) {
   return !pet.lastFed || now - pet.lastFed >= HUNGER_INTERVAL;
 }
-// Use one harvested berry, or pick a ripe strawberry directly from its plant.
-export function takeStrawberry(e: Economy): Change {
-  if (availableFood(e, "strawberry") < 1) return fail(e, "No strawberries! Grow and harvest strawberries in your garden first.");
-  if ((e.food.strawberry || 0) > 0) {
-    return success({ ...e, food: { ...e.food, strawberry: e.food.strawberry - 1 } }, "Your pet enjoyed a strawberry!");
+// Consume the particular fruit requested, from a harvested supply or a ripe plant.
+export function takeFruit(e: Economy, foodId: Craving): Change {
+  const food = cravingInfo(foodId);
+  const missing = "No " + food.plural + "! Grow and harvest " + food.plural + " in your garden first.";
+  if (availableFood(e, foodId) < 1) return fail(e, missing);
+  if ((e.food[foodId] || 0) > 0) {
+    return success({ ...e, food: { ...e.food, [foodId]: e.food[foodId] - 1 } }, "Your pet enjoyed " + food.article + "!");
   }
-  const ripe = e.plants.find(p => p.kind === "strawberry" && p.growth >= MATURE);
-  if (!ripe) return fail(e, "No strawberries! Grow and harvest strawberries in your garden first.");
-  return success({ ...e, gardenReady: hasBloom(e), plants: e.plants.map(p => p.id === ripe.id ? { ...p, growth: 0 } : p) }, "Your pet enjoyed a strawberry!");
+  const ripe = e.plants.find(p => p.kind === foodId && p.growth >= MATURE);
+  if (!ripe) return fail(e, missing);
+  return success({ ...e, gardenReady: hasBloom(e), plants: e.plants.map(p => p.id === ripe.id ? { ...p, growth: 0 } : p) }, "Your pet enjoyed " + food.article + "!");
 }
+export function takeStrawberry(e: Economy): Change { return takeFruit(e, "strawberry"); }
 export function feedSnack(e: Economy, id: string, now: number = Date.now()): Change {
   const pet = petInfo(e, id);
   if (!pet) return fail(e, "Choose a pet first.");
   if (!isHungry(pet, now)) return fail(e, pet.name + " is not hungry yet.");
-  const snack = takeStrawberry(e);
+  const snack = takeFruit(e, pet.craving);
   if (!snack.ok) return snack;
   const growth = Math.min(PET_MATURE, pet.growth + 1);
-  return success({ ...snack.next, animals: snack.next.animals.map(animal => animal.id === pet.id ? { ...animal, growth, lastFed: now } : animal) }, pet.name + " enjoyed a strawberry!");
+  return success({ ...snack.next, animals: snack.next.animals.map(animal => animal.id === pet.id ? { ...animal, growth, lastFed: now, craving: nextCraving(pet.craving) } : animal) }, pet.name + " enjoyed " + cravingInfo(pet.craving).article + "!");
 }
 export function feedCompanion(e: Economy, now: number = Date.now()): Change {
   return e.companionPet ? feedSnack(e, e.companionPet, now) : fail(e, "Choose a pet first.");
