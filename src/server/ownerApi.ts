@@ -125,7 +125,7 @@ export async function handleOwnerApi(request: Request, bindings: PlayerBindings)
       const account = cookieValue(request,ACCOUNT_COOKIE);
       const owner = cookieValue(request,OWNER_COOKIE);
       const allowOwner = requireAccount && owner && (await call("status",{token:await hash(owner)})).ok;
-      const result = await call("pulse", { token: await hash(raw), accountToken: account?await hash(account):"", requireAccount:requireAccount&&!allowOwner, expectedAccountId:b.expectedAccountId, id: b.id, ack: b.ack,balance:b.balance });
+      const result = await call("pulse", { token: await hash(raw), accountToken: account?await hash(account):"", requireAccount:requireAccount&&!allowOwner, expectedAccountId:b.expectedAccountId, id: b.id, ack: b.ack,discarded:b.discarded,balance:b.balance });
       const headers = new Headers(result.headers);
       if (result.ok) headers.set("Set-Cookie", cookie(PLAYER_COOKIE, raw, 90 * 86400));
       return new Response(result.body, {status:result.status,headers});

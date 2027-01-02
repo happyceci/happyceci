@@ -6,7 +6,7 @@ import { drawingPrizes, drawingPrize, isMoldTool, type PrizeTool } from "./prize
 import { MAX_COINS, emptyEconomy, readEconomy, exchangeStars, buyItem, useItem, waterPlant, dragonGardenTurn, sellPlant, sellPet, adoptBird, releaseBird, removeBirdhouse, sellBirdhouse, harvestPlant, feedAnimal, chooseCompanion, clearCompanion, chooseDrawnPet, feedSnack, takeStrawberry, managePurchase, restoreStored, fortifyGarden, inspectFence, repairFence, wolfVisit, cleanGardenMess, type ManageTarget, type ManageAction, type Economy, type ActionResult } from "./shopEconomy";
 
 const prizeKey = "happyceci.animal-prizes.v1";
-type PrizeProgress = { won: number; claimed: number; matchWins: number; downgraded: number[]; economy: Economy; ownerGift?: { playerId: string; credited: number } };
+type PrizeProgress = { won: number; claimed: number; matchWins: number; downgraded: number[]; economy: Economy; ownerGift?: { playerId: string; credited: number; discarded?: number } };
 type WinOutcome = { special: boolean; downgraded: boolean };
 const emptyProgress: PrizeProgress = { won: 0, claimed: 0, matchWins: 0, downgraded: [], economy: emptyEconomy };
 function goldenLuck(mistakes: number) { return Math.max(0, 100 - mistakes * 20); }
@@ -38,7 +38,7 @@ function readProgress(): PrizeProgress {
       [...new Set<number>(data.downgraded.filter((index: unknown): index is number =>
         typeof index === "number" && Number.isSafeInteger(index) && index >= 0 && index < won && index % 2 === 1))] : [];
     const gift = data.ownerGift;
-    const ownerGift = typeof gift?.playerId === "string" && Number.isSafeInteger(gift.credited) && gift.credited >= 0 ? {playerId: gift.playerId, credited: gift.credited} : undefined;
+    const ownerGift = typeof gift?.playerId === "string" && Number.isSafeInteger(gift.credited) && gift.credited >= 0 ? {playerId: gift.playerId, credited: gift.credited, discarded: Number.isSafeInteger(gift.discarded) ? Math.max(0, Math.min(gift.credited, gift.discarded)) : 0} : undefined;
     return { won, claimed, matchWins, downgraded, ownerGift, economy: readEconomy(data.economy, earnedStars({ claimed, downgraded })) };
   } catch { return emptyProgress; }
 }
@@ -63,6 +63,7 @@ export function usePrizeProgress() {
   const [pendingGiftCoins, setPendingGiftCoins] = useState(0);
   const [giftChecking, setGiftChecking] = useState(false);
   const checkGiftRef = useRef<() => void>(() => {});
+  const reportBalanceRef = useRef<() => void>(() => {});
   useEffect(() => {
     let live = true, busy = false, manualRequested = false;
     let noticeTimer: number | undefined;
@@ -82,7 +83,7 @@ export function usePrizeProgress() {
           body: JSON.stringify({...data,expectedAccountId}),
           signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(10000):undefined,
         });
-        const response = await post({id:saved.ownerGift?.playerId,ack:saved.ownerGift?.credited,balance:saved.economy.coins});
+        const response = await post({id:saved.ownerGift?.playerId,ack:saved.ownerGift?.credited,discarded:saved.ownerGift?.discarded,balance:saved.economy.coins});
         if(!live)return;
         if(response.status===409){
           // Don't credit anything into another account's browser save.
@@ -110,16 +111,19 @@ export function usePrizeProgress() {
         setPlayerId(gift.id);
         const latest = readProgress();
         const localCredited=latest.ownerGift?.playerId === gift.id ? latest.ownerGift.credited : 0;
-        const {amount,credited,pending}=calculateGift(latest.economy.coins,localCredited,gift.credited,gift.totalSent,MAX_COINS);
-        if (amount || latest.ownerGift?.playerId !== gift.id || latest.ownerGift.credited !== credited) {
-          const next = {...latest, ownerGift:{playerId:gift.id,credited}, economy:{...latest.economy,coins:latest.economy.coins+amount}};
+        const localDiscarded=latest.ownerGift?.playerId === gift.id ? latest.ownerGift.discarded ?? 0 : 0;
+        const serverDiscarded=Number.isSafeInteger(gift.discarded) ? Math.max(0,Math.min(gift.credited,gift.discarded)) : 0;
+        const {amount,credited,pending,discarded,overflow}=calculateGift(Math.max(saved.economy.coins,latest.economy.coins),localCredited,gift.credited,gift.totalSent,MAX_COINS,localDiscarded,serverDiscarded);
+        const notFit = Math.max(0, serverDiscarded - localDiscarded) + overflow;
+        if (amount || latest.ownerGift?.playerId !== gift.id || latest.ownerGift.credited !== credited || (latest.ownerGift.discarded ?? 0) !== discarded) {
+          const next = {...latest, ownerGift:{playerId:gift.id,credited,discarded}, economy:{...latest.economy,coins:latest.economy.coins+amount}};
           // The receipt and balance are stored together before acknowledgement.
           try{localStorage.setItem(gameStorageKey(prizeKey), JSON.stringify(next));}
           catch{resultMessage="Your browser could not save the coins. Free some storage and check again.";setPendingGiftCoins(Math.max(0,gift.totalSent-gift.credited));return;}
           current.current = next;
           setProgress(next);
           if(amount) {
-            resultMessage="You received "+amount+" game coins!";
+            resultMessage="You received "+amount+" game coins!"+(notFit ? " "+notFit+" extra coins did not fit." : "");
             setGiftStatus(resultMessage);
             setGiftNotice(amount);
             window.clearTimeout(noticeTimer);
@@ -127,12 +131,15 @@ export function usePrizeProgress() {
           }
         }
         setPendingGiftCoins(pending);
-        if(pending>0&&!resultMessage)resultMessage="Your wallet is full. Coins are waiting until you spend some.";
+        if(notFit && !amount) {
+          resultMessage=latest.economy.coins===MAX_COINS?"Your wallet is full. Extra gift coins did not fit.":"Extra gift coins did not fit.";
+          setGiftStatus(resultMessage);
+        }
         if(!resultMessage)resultMessage="No new coins waiting.";
         if (credited > gift.credited) {
           // Send the new balance alongside the receipt, even when a prior
           // acknowledgement was interrupted after the local save succeeded.
-          const ack = await post({id:gift.id,ack:credited,balance:current.current.economy.coins});
+          const ack = await post({id:gift.id,ack:credited,discarded,balance:current.current.economy.coins});
           if(!ack.ok&&ack.status!==409&&!amount)resultMessage="Coins saved. Checking delivery again soon.";
         }
       };
@@ -148,13 +155,14 @@ export function usePrizeProgress() {
         if(live){
           if(manualRequested){setGiftStatus(resultMessage || "Checking again soon.");setGiftChecking(false);}
           else if(resultMessage.startsWith("Could not")||resultMessage.startsWith("Sign in")||resultMessage.startsWith("Your browser"))setGiftStatus(resultMessage);
-          else if(resultMessage==="No new coins waiting.")setGiftStatus(old=>old.startsWith("Could not")||old.startsWith("Sign in")||old.startsWith("Your browser")?"":old);
+          else if(resultMessage==="No new coins waiting.")setGiftStatus(old=>old.startsWith("Could not")||old.startsWith("Sign in")||old.startsWith("Your browser")||old.includes("Coins are waiting until you spend some")?"":old);
         }
         manualRequested=false;
       }
     };
     checkGiftRef.current=()=>void pulse(true);
     const check=()=>void pulse();
+    reportBalanceRef.current=check;
     void pulse();
     const timer = window.setInterval(check, 10000);
     window.addEventListener("hashchange", check);
@@ -164,6 +172,7 @@ export function usePrizeProgress() {
     return () => {
       live = false;
       checkGiftRef.current=()=>{};
+      reportBalanceRef.current=()=>{};
       window.clearInterval(timer);
       window.clearTimeout(noticeTimer);
       window.removeEventListener("hashchange", check);
@@ -172,6 +181,15 @@ export function usePrizeProgress() {
       document.removeEventListener("visibilitychange", check);
     };
   }, []);
+  // Quickly report purchases/sales to the owner instead of waiting for the
+  // next periodic check. No balance update can re-open a settled receipt.
+  useEffect(() => {
+    if (progress.economy.coins < MAX_COINS) {
+      setGiftStatus(old => old.startsWith("Your wallet is full") ? "" : old);
+    }
+    const timer = window.setTimeout(() => reportBalanceRef.current(), 400);
+    return () => window.clearTimeout(timer);
+  }, [progress.economy.coins]);
   function update(next: PrizeProgress) {
     current.current = next;
     setProgress(next);

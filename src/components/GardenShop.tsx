@@ -90,6 +90,7 @@ export function CoinBalance({ amount }: { amount: number }) {
 }
 export function ExchangeControls({ economy, stars, exchange }: { economy: Economy; stars: number; exchange: () => ActionResult }) {
   const [message, setMessage] = useState("");
+  useEffect(() => { setMessage(old => old.startsWith("Your wallet is full") ? "" : old); }, [economy.coins]);
   return <div className="game-economy-controls">
     <CoinBalance amount={economy.coins} />
     <button type="button" className="exchange-button" onClick={() => setMessage(exchange().message)} title={"1 prize star = " + STAR_VALUE + " coins"}>
