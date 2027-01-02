@@ -1784,7 +1784,7 @@ body {
 }
 
 
-/* A wooden ruler prize previews a single straight stroke, then commits it on lift. */
+/* The ruler prize has a wooden toolbox icon and a separate paper overlay. */
 .tool-ruler {
   width: 22px; height: 60px; border-radius: 3px; border: 1px solid #b48938;
   background: linear-gradient(90deg, #ffe3a0, #f5c975 70%, #e7ae55);
@@ -1799,9 +1799,43 @@ body {
 }
 .studio-reward-tools .tool-ruler { height: 50px; width: 19px; }
 .studio-moving-tool .tool-ruler { width: 23px; height: 81px; transform: translate(-25%, -100%) rotate(17deg); }
-.studio-ruler-preview {
-  position: absolute; display: block; pointer-events: none; height: max(2px, .5cqw);
-  border-radius: 999px; transform-origin: 0 50%;
-}
 .studio-paper { container-type: inline-size; overflow: hidden; }
 @media (max-width: 720px) { .studio-reward-tools .tool-ruler { height: 38px; width: 15px; } }
+
+
+/* A movable real ruler sits above the paper, never in the saved drawing. */
+.studio-placed-ruler {
+  position: absolute; z-index: 2; pointer-events: none; border: 1px solid #b28236;
+  background: linear-gradient(#fbe5a6, #f1c678 65%, #ebba60);
+  border-radius: 4px; box-shadow: 1px 3px 4px #76502640;
+  transform-origin: center; user-select: none; touch-action: none;
+}
+.studio-placed-ruler::before, .studio-placed-ruler::after {
+  content: ""; position: absolute; left: 1%; right: 1%; height: 22%;
+  background: repeating-linear-gradient(90deg,#765223 0 1px,transparent 1px 4.54%);
+}
+.studio-placed-ruler::before { top: 0; }
+.studio-placed-ruler::after { bottom: 0; }
+.studio-ruler-ticks {
+  position: absolute; inset: 16% 2% auto; display: flex; justify-content: space-between;
+  color: #704b24; font-size: clamp(7px, 1.3cqw, 13px); line-height: 1; font-weight: 750;
+}
+.studio-ruler-ticks span { position: relative; }
+.studio-ruler-ticks span::before {
+  content:""; position:absolute; left: 50%; bottom: 100%; height: .6em; width: 1px; background: #765223;
+}
+.studio-ruler-grip {
+  appearance: none; position: absolute; inset: 14% 0; width: 100%;
+  background: transparent; border: none; padding: 0; pointer-events: auto;
+  cursor: grab; touch-action: none; border-radius: 4px;
+}
+.studio-ruler-grip:active { cursor: grabbing; }
+.studio-ruler-grip:focus-visible, .studio-ruler-turn:focus-visible { outline: 3px solid #704bc4; outline-offset: 2px; }
+.studio-ruler-turn {
+  appearance: none; position: absolute; right: 5%; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; width: clamp(20px, 4cqw, 36px); aspect-ratio: 1;
+  border-radius: 50%; border: 1px solid #a9782a; background: #fff4c4;
+  color: #745123; font: 800 clamp(14px, 2.8cqw, 23px)/1 system-ui;
+  cursor: grab; pointer-events: auto; touch-action: none; padding: 0;
+}
+.studio-ruler-turn:active { cursor: grabbing; }

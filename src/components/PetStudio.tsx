@@ -2,13 +2,13 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as R
 
 import { removeOutsidePaper } from "./petImage";
 import { createDrawingSound } from "./drawingSound";
+import { fitRuler, nearbyEdge, alongEdge, rulerLength, rulerThickness, type Point, type PlacedRuler, type RulerEdge } from "./rulerGeometry";
 import { drawingPrizes, drawingPrize, isMoldTool, moldPath, type PrizeTool } from "./prizeCatalog";
 
 type Tool = "pencil" | "marker" | "eraser" | PrizeTool;
 type Brush = { tool: Tool; color: string };
-type Point = { x: number; y: number };
-type Gesture = { pointerId: number; brush: Brush; started: boolean; last: Point | null; distance: number; lineStart?: Point };
-type RulerPreview = { start: Point; end: Point; color: string };
+type Gesture = { pointerId: number; brush: Brush; started: boolean; last: Point | null; distance: number; edge?: RulerEdge | null };
+type RulerDrag = { pointerId: number; mode: "place" | "move" | "rotate"; start: Point; original: PlacedRuler; moved: boolean };
 type Ghost = { x: number; y: number; brush: Brush };
 const colors = [
   ["Black", "#26232c"], ["Red", "#e63d43"], ["Orange", "#f58a26"],
@@ -39,7 +39,13 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
   const [undoCount, setUndoCount] = useState(0);
   const [ghost, setGhost] = useState<Ghost | null>(null);
   const [status, setStatus] = useState("");
-  const [rulerPreview, setRulerPreview] = useState<RulerPreview | null>(null);
+  const [ruler, setRuler] = useState<PlacedRuler | null>(null);
+  const rulerRef = useRef<PlacedRuler | null>(null);
+  const rulerDrag = useRef<RulerDrag | null>(null);
+  const lastRulerTap = useRef<{ time: number; x: number; y: number } | null>(null);
+  function updateRuler(next: PlacedRuler | null) { rulerRef.current = next; setRuler(next); }
+  function removeRuler() { rulerDrag.current = null; lastRulerTap.current = null; updateRuler(null); }
+
   const sound = useRef<ReturnType<typeof createDrawingSound> | null>(null);
   if (!sound.current) sound.current = createDrawingSound();
 
@@ -50,7 +56,8 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
       feedback.stop();
       gesture.current = null;
       setGhost(null);
-      setRulerPreview(null);
+      rulerDrag.current = null;
+      lastRulerTap.current = null;
     }
     function onVisibility() { if (document.hidden) cancel(); }
     window.addEventListener("blur", cancel);
@@ -74,6 +81,9 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
       brushRef.current = next;
       setBrush(next);
     }
+    if (!drawingPrizes.slice(0, claimedPrizes).some(prize => prize.tool === "ruler")) {
+      removeRuler();
+    }
   }, [claimedPrizes]);
 
   function selectBrush(next: Brush) {
@@ -87,6 +97,72 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
     return { x: (x - rect.left) * width / rect.width, y: (y - rect.top) * height / rect.height };
   }
 
+  // Unclipped paper coordinates let us move/rotate even if the finger goes
+  // a little past the edge of the paper. fitRuler keeps the ruler on the sheet.
+  function paperCoordinates(x: number, y: number): Point | null {
+    const rect = canvas.current?.getBoundingClientRect();
+    if (!rect || !rect.width || !rect.height) return null;
+    return { x: (x - rect.left) * width / rect.width, y: (y - rect.top) * height / rect.height };
+  }
+  function defaultRuler() {
+    return fitRuler({ x: width / 2, y: height / 2 }, 0, width, height);
+  }
+  function placeRuler() {
+    if (!rulerRef.current) {
+      updateRuler(defaultRuler());
+      selectBrush({ tool: "pencil", color: brushRef.current.color });
+    }
+  }
+  function beginRulerDrag(event: ReactPointerEvent<HTMLButtonElement>, mode: RulerDrag["mode"]) {
+    if (gesture.current || rulerDrag.current || event.button !== 0) return;
+    const start = paperCoordinates(event.clientX, event.clientY);
+    if (!start) return;
+    if (mode === "place") placeRuler();
+    const original = rulerRef.current;
+    if (!original) return;
+    event.stopPropagation();
+    sound.current?.stop();
+    setGhost(null);
+    rulerDrag.current = { pointerId: event.pointerId, mode, start, original, moved: false };
+    if (mode !== "place") event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function moveRuler(event: ReactPointerEvent<HTMLButtonElement>) {
+    const drag = rulerDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const point = paperCoordinates(event.clientX, event.clientY);
+    if (!point) return;
+    const dx = point.x - drag.start.x, dy = point.y - drag.start.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 8) return;
+    drag.moved = true;
+    lastRulerTap.current = null;
+    const { center, angle } = drag.original;
+    if (drag.mode === "place") {
+      if (pointOnPaper(event.clientX, event.clientY)) updateRuler(fitRuler(point, angle, width, height));
+    } else if (drag.mode === "move") {
+      updateRuler(fitRuler({ x: center.x + dx, y: center.y + dy }, angle, width, height));
+    } else {
+      const startAngle = Math.atan2(drag.start.y - center.y, drag.start.x - center.x);
+      const endAngle = Math.atan2(point.y - center.y, point.x - center.x);
+      updateRuler(fitRuler(center, angle + endAngle - startAngle, width, height));
+    }
+  }
+  function endRulerDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    const drag = rulerDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (event.type === "pointerup") {
+      moveRuler(event);
+      if (drag.mode === "move" && !drag.moved) {
+        const now = Date.now(), previous = lastRulerTap.current;
+        if (previous && now - previous.time < 420 && Math.hypot(previous.x - event.clientX, previous.y - event.clientY) < 26) {
+          removeRuler();
+          return;
+        }
+        lastRulerTap.current = { time: now, x: event.clientX, y: event.clientY };
+      }
+    }
+    rulerDrag.current = null;
+  }
   function remember(ctx: CanvasRenderingContext2D) {
     history.current.push(ctx.getImageData(0, 0, width, height));
     if (history.current.length > historyLimit) history.current.shift();
@@ -165,20 +241,22 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
   }
 
   function extend(x: number, y: number, g: Gesture, playSound = true) {
-    const point = pointOnPaper(x, y);
-    if (!point) {
-      if (g.brush.tool !== "ruler") g.last = null;
+    const raw = pointOnPaper(x, y);
+    if (!raw) {
+      g.last = null;
       sound.current?.stop();
       return;
     }
-    const movement = g.last ? Math.hypot(point.x - g.last.x, point.y - g.last.y) : 8;
-    if (g.brush.tool === "ruler") {
-      g.lineStart ??= point;
-      g.last = point;
-      setRulerPreview({ start: g.lineStart, end: point, color: g.brush.color });
-      if (playSound && movement > .3) sound.current?.stroke("ruler", movement);
-      return;
+    // Pick one edge at the beginning of the stroke. Project every subsequent
+    // point onto that same edge, even if the hand wobbles while drawing.
+    if (g.edge === undefined) {
+      const placed = rulerRef.current;
+      const lineTool = !isMoldTool(g.brush.tool) && g.brush.tool !== "confetti" && g.brush.tool !== "eraser";
+      const strokeWidth = g.brush.tool === "marker" ? 18 : g.brush.tool === "glow" ? 11 : g.brush.tool === "rainbow" ? 8 : 5;
+      g.edge = placed && lineTool ? nearbyEdge(placed, raw, strokeWidth) : null;
     }
+    const point = g.edge ? alongEdge(g.edge, raw) : raw;
+    const movement = g.last ? Math.hypot(point.x - g.last.x, point.y - g.last.y) : 8;
     const ctx = canvas.current?.getContext("2d", { willReadFrequently: true });
     if (!ctx) return;
     if (!g.started) {
@@ -193,7 +271,7 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
   }
 
   function onPaperDown(event: ReactPointerEvent<HTMLCanvasElement>) {
-    if (gesture.current || event.button !== 0) return;
+    if (gesture.current || rulerDrag.current || event.button !== 0) return;
     event.preventDefault();
     sound.current?.unlock();
     const selected = brushRef.current;
@@ -205,7 +283,7 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
   }
 
   function onToolDown(event: ReactPointerEvent<HTMLButtonElement>, next: Brush) {
-    if (gesture.current || event.button !== 0) return;
+    if (gesture.current || rulerDrag.current || event.button !== 0) return;
     sound.current?.unlock();
     selectBrush(next);
     gesture.current = { pointerId: event.pointerId, brush: next, started: false, last: null, distance: rainbowDistance.current };
@@ -226,21 +304,7 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
   function onEnd(event: ReactPointerEvent<HTMLElement>) {
     const g = gesture.current;
     if (!g || event.pointerId !== g.pointerId) return;
-    if (g.brush.tool === "ruler") {
-      if (event.type === "pointerup") {
-        sound.current?.unlock();
-        const end = pointOnPaper(event.clientX, event.clientY) ?? g.last;
-        const start = g.lineStart;
-        const ctx = canvas.current?.getContext("2d", { willReadFrequently: true });
-        if (ctx && start && end && Math.hypot(end.x - start.x, end.y - start.y) > .3) {
-          remember(ctx);
-          paint(ctx, g.brush, start, end, 0);
-          setStatus("");
-        }
-      }
-      setRulerPreview(null);
-      sound.current?.stop();
-    } else if (event.type === "pointerup") {
+    if (event.type === "pointerup") {
       sound.current?.unlock();
       const stamp = isMoldTool(g.brush.tool);
       extend(event.clientX, event.clientY, g, stamp);
@@ -251,7 +315,7 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
   }
 
   function undo() {
-    if (gesture.current) return;
+    if (gesture.current || rulerDrag.current) return;
     const ctx = canvas.current?.getContext("2d");
     const previous = history.current.pop();
     if (!ctx || !previous) return;
@@ -261,7 +325,7 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
   }
 
   function clearPaper() {
-    if (gesture.current) return;
+    if (gesture.current || rulerDrag.current) return;
     const ctx = canvas.current?.getContext("2d");
     if (!ctx) return;
     remember(ctx);
@@ -272,7 +336,7 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
   function savePet() {
     const paper = canvas.current;
     const ctx = paper?.getContext("2d");
-    if (!paper || !ctx || gesture.current) return;
+    if (!paper || !ctx || gesture.current || rulerDrag.current) return;
     const { data } = ctx.getImageData(0, 0, width, height);
     let left = width, right = -1, top = height, bottom = -1;
     for (let y = 0; y < height; y++) {
@@ -310,10 +374,20 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
   }
 
   function colorBrush(color: string): Brush {
-    return { tool: isMoldTool(brushRef.current.tool) || brushRef.current.tool === "glow" || brushRef.current.tool === "ruler" ? brushRef.current.tool : "pencil", color };
+    return { tool: isMoldTool(brushRef.current.tool) || brushRef.current.tool === "glow" ? brushRef.current.tool : "pencil", color };
   }
 
   function toolButton(label: string, next: Brush) {
+    if (next.tool === "ruler") return (
+      <button key={label} className="studio-tool" type="button" title="Place ruler on the paper"
+        aria-label="Ruler" aria-pressed={!!ruler}
+        onClick={event => { if (event.detail === 0) placeRuler(); }}
+        onPointerDown={event => beginRulerDrag(event, "place")}
+        onPointerMove={moveRuler} onPointerUp={endRulerDrag}
+        onPointerCancel={endRulerDrag} onLostPointerCapture={endRulerDrag}>
+        <ToolShape brush={next} /><span>{label}</span>
+      </button>
+    );
     const selected = brush.tool === next.tool && (next.tool === "eraser" || brush.color === next.color);
     return (
       <button
@@ -360,7 +434,7 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
                 type="button"
                 aria-label={`${name} pencil`}
                 title={`${name} pencil`}
-                aria-pressed={(brush.tool === "pencil" || brush.tool === "glow" || brush.tool === "ruler" || isMoldTool(brush.tool)) && brush.color === color}
+                aria-pressed={(brush.tool === "pencil" || brush.tool === "glow" || isMoldTool(brush.tool)) && brush.color === color}
                 onClick={() => selectBrush(colorBrush(color))}
                 onPointerDown={(event) => onToolDown(event, colorBrush(color))}
                 onPointerMove={onMove}
@@ -375,7 +449,7 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
           {claimedPrizes > 0 && <div className="studio-reward-tools" aria-label="Prize tools">
             {drawingPrizes.slice(0, claimedPrizes).map((item) => toolButton(item.name, { tool: item.tool, color: item.tool === "rainbow" ? "#e63d43" : item.tool === "confetti" ? "#ed5792" : brush.color }))}
           </div>}
-          <p className="studio-hint">{brush.tool === "ruler" ? "Pick a color. Drag across the paper, then lift to draw a straight line." : isMoldTool(brush.tool) ? "Pick a color, then tap the paper or drag the mold to draw the shape. Choose Pencil to draw freely." : "Pick a tool or drag it onto the paper."}</p>
+          <p className="studio-hint">{ruler ? "Move the ruler, use the round handle to turn it, and draw along an edge. Double-tap the ruler to remove it." : isMoldTool(brush.tool) ? "Pick a color, then tap the paper or drag the mold to draw the shape. Choose Pencil to draw freely." : "Pick a tool or drag it onto the paper."}</p>
         </div>
         <div className="studio-workspace">
           <div className="studio-paper">
@@ -392,13 +466,34 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
               onPointerLeave={() => { if (!gesture.current) setGhost(null); }}
               onContextMenu={(event) => event.preventDefault()}
             />
-            {rulerPreview && <span aria-hidden="true" className="studio-ruler-preview" style={{
-              left: (rulerPreview.start.x / width * 100) + "%",
-              top: (rulerPreview.start.y / height * 100) + "%",
-              width: (Math.hypot(rulerPreview.end.x - rulerPreview.start.x, rulerPreview.end.y - rulerPreview.start.y) / width * 100) + "%",
-              backgroundColor: rulerPreview.color,
-              transform: "rotate(" + Math.atan2(rulerPreview.end.y - rulerPreview.start.y, rulerPreview.end.x - rulerPreview.start.x) + "rad) translateY(-50%)",
-            }} />}
+            {ruler && <div className="studio-placed-ruler" style={{
+              left: (ruler.center.x / width * 100) + "%",
+              top: (ruler.center.y / height * 100) + "%",
+              width: (rulerLength / width * 100) + "%",
+              height: (rulerThickness / height * 100) + "%",
+              transform: "translate(-50%, -50%) rotate(" + ruler.angle + "rad)",
+            }}>
+              <div className="studio-ruler-ticks" aria-hidden="true">
+                {Array.from({ length: 11 }, (_, i) => <span key={i}>{i}</span>)}
+              </div>
+              <button type="button" className="studio-ruler-grip" aria-label="Ruler on paper. Drag to move, double-tap to remove."
+                title="Drag to move. Double-tap to remove."
+                onPointerDown={event => beginRulerDrag(event, "move")}
+                onPointerMove={moveRuler} onPointerUp={endRulerDrag}
+                onPointerCancel={endRulerDrag} onLostPointerCapture={endRulerDrag}
+                onKeyDown={event => { if (event.key === "Delete" || event.key === "Backspace" || event.key === "Enter" || event.key === " ") { event.preventDefault(); removeRuler(); } }}
+              />
+              <button type="button" className="studio-ruler-turn" aria-label="Rotate ruler. Drag to turn."
+                title="Drag to turn" onPointerDown={event => beginRulerDrag(event, "rotate")}
+                onPointerMove={moveRuler} onPointerUp={endRulerDrag}
+                onPointerCancel={endRulerDrag} onLostPointerCapture={endRulerDrag}
+                onKeyDown={event => {
+                  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                    event.preventDefault();
+                    updateRuler(fitRuler(ruler.center, ruler.angle + (event.key === "ArrowLeft" ? -1 : 1) * Math.PI / 12, width, height));
+                  }
+                }}>↻</button>
+            </div>}
           </div>
           <div className="studio-actions">
             <button className="studio-action" type="button" onClick={undo} disabled={!undoCount}>Undo</button>
@@ -416,4 +511,5 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
     </section>
   );
 }
+
 
