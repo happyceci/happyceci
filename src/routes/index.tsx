@@ -304,7 +304,7 @@ function Home() {
       <ShopScene economy={economy} buy={prizes.buy} use={prizes.use} />
       <GardenScene economy={economy} use={prizes.use} water={prizes.water} sell={prizes.sell} sellPet={prizes.sellPet} adoptBird={prizes.adoptBird} releaseBird={prizes.releaseBird} removeBirdhouse={prizes.removeBirdhouse} sellBirdhouse={prizes.sellBirdhouse} harvest={prizes.harvest} feed={prizes.feedAnimal} choose={prizes.chooseCompanion} snack={prizes.feedSnack} clear={prizes.clearCompanion} />
       <section id="game-selection" className="game-selection" aria-label="Game selection">
-        <a className="back-button" href="#home" aria-label="Go back to Games">
+        <a className="back-button" href="#home" aria-label="Go back to HAPPY CECI">
           <span aria-hidden="true">←</span> Go back
         </a>
         <PrizeChest progress={prizes.progress} claim={prizes.claim} />
@@ -318,7 +318,7 @@ function Home() {
       </section>
       <section id="home" className="hero-stage">
         <div className="hero-copy">
-          <h1>Games</h1>
+          <h1>HAPPY CECI</h1>
           <a className="start-button" href="#game-selection">
             Start <span aria-hidden="true">→</span>
           </a>
