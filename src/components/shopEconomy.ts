@@ -173,7 +173,11 @@ export function useItem(e: Economy, id: string, target?: number): Change {
   }
   if (!hasGarden(e)) return fail(e, "Buy a garden first!");
   if (item.kind === "can") return success({ ...e, activeCan: id }, item.name + " is ready to water!");
-  if (item.kind === "decor") return success({ ...e, activeDecor: id }, "Your garden is decorated!");
+  if (item.kind === "decor") {
+    const removingHouse = e.activeDecor === "birdhouse" && id !== "birdhouse";
+    const next = removingHouse ? releaseAllBirds(e) : e;
+    return success({ ...next, activeDecor: id }, "Your garden is decorated!" + (removingHouse ? " All the birds flew away!" : ""));
+  }
   const consume = () => ({ ...e.owned, [id]: e.owned[id] - 1 });
   if (item.kind === "plant") return success({ ...e, owned: consume(), plants: [...e.plants, { id: e.nextPlantId, kind: id, growth: 0, pot: "", tilled: false }], nextPlantId: e.nextPlantId + 1 }, item.name + " planted!");
   const plant = e.plants.find(p => p.id === target);
@@ -218,18 +222,23 @@ export function sellPet(e: Economy, id: string): Change {
   return success({ ...removeAnimal(e, id, pet.animalKind), coins: e.coins + price },
     pet.name + " returned to the shop." + (price > 0 ? " You got " + price + " coins back!" : " This bird was adopted for free."));
 }
+function releaseAllBirds(e: Economy): Economy {
+  return e.animals.filter(animal => animal.kind === "bird").reduce((next, bird) => removeAnimal(next, bird.id, "bird"), e);
+}
 export function removeBirdhouse(e: Economy): Change {
   if (!e.owned.birdhouse || e.activeDecor !== "birdhouse") return fail(e, "Your birdhouse is not in the garden.");
-  return success({ ...e, activeDecor: null }, "Birdhouse is back in your garden bag.");
+  return success({ ...releaseAllBirds(e), activeDecor: null }, "Birdhouse is back in your garden bag. All the birds flew away!");
 }
 export function sellBirdhouse(e: Economy): Change {
   if (!e.owned.birdhouse) return fail(e, "You do not own a birdhouse.");
   const price = shopItem("birdhouse")!.price;
   if (e.coins + price > MAX_COINS) return fail(e, "Spend some coins first so your wallet has room.");
-  const owned = { ...e.owned };
+  const removingHouse = e.activeDecor === "birdhouse";
+  const next = removingHouse ? releaseAllBirds(e) : e;
+  const owned = { ...next.owned };
   delete owned.birdhouse;
-  return success({ ...e, owned, coins: e.coins + price, activeDecor: e.activeDecor === "birdhouse" ? null : e.activeDecor },
-    "Birdhouse returned to the shop. You got " + price + " coins back!");
+  return success({ ...next, owned, coins: e.coins + price, activeDecor: removingHouse ? null : e.activeDecor },
+    "Birdhouse returned to the shop. You got " + price + " coins back!" + (removingHouse ? " All the birds flew away!" : ""));
 }
 export function releaseBird(e: Economy, id: string): Change {
   const pet = petInfo(e, id);
@@ -323,3 +332,4 @@ export function feedSnack(e: Economy, id: string, now: number = Date.now()): Cha
 export function feedCompanion(e: Economy, now: number = Date.now()): Change {
   return e.companionPet ? feedSnack(e, e.companionPet, now) : fail(e, "Choose a pet first.");
 }
+

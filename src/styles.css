@@ -1670,3 +1670,115 @@ body {
 .bag-birdhouse-entry { display: grid; align-content: start; gap: 7px; }
 .bag-birdhouse-entry .bag-item { width: 100%; }
 @media (max-width: 480px) { .birdhouse-structure.house-menu-open { height: 230px; } .birdhouse-action-buttons { gap: 6px; } }
+
+
+/* Animate a separate wing cut from each bird's original full-body artwork.
+   The folded wing stays visible on the base sprite when the bird perches. */
+.animated-bird-art { position: relative; display: block; aspect-ratio: 1; overflow: visible; }
+.animated-bird-art .bird-base, .animated-bird-art .bird-flapping-wing {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+  pointer-events: none; user-select: none; -webkit-user-drag: none;
+}
+.animated-bird-art .bird-flapping-wing {
+  clip-path: polygon(29% 49%, 38% 43%, 49% 42%, 59% 44%, 64% 49%, 63% 55%, 57% 61%, 47% 65%, 36% 68%, 27% 67%, 25% 62%, 26% 56%);
+  transform-origin: 56% 48%; animation: bird-wing-flap .42s ease-in-out infinite;
+}
+.adult-bird-art .bird-flapping-wing {
+  clip-path: polygon(33% 46%, 45% 40%, 55% 40%, 65% 43%, 70% 48%, 70% 53%, 65% 60%, 53% 65%, 40% 69%, 31% 69%, 28% 63%, 29% 56%);
+  transform-origin: 62% 47%;
+}
+@keyframes bird-wing-flap {
+  0%, 100% { transform: rotate(-15deg) scaleY(.92); }
+  50% { transform: rotate(95deg) scaleY(1.12); }
+}
+.garden-following-toggle .animated-bird-art { width: 100%; height: auto; max-height: clamp(70px, 14vh, 130px); }
+.home-page:has(.studio-stage:target) .garden-following-toggle .animated-bird-art { max-height: 54px; }
+@media (max-width: 720px) { .home-page:has(.studio-stage:target) .garden-following-toggle .animated-bird-art { max-height: 38px; } }
+
+/* Fly down from the sky, rest next to the wooden house, then take off.
+   Use visibly different landing spots and offset cycles so birds take turns. */
+.with-birdhouse { --house-perch-depth: 178px; }
+.with-birdhouse .birdhouse-sky {
+  width: min(calc(100% - 32px),390px); right: 16px;
+}
+.with-birdhouse .bird-visitor {
+  --bird-cycle: 13s; --bird-offset: -1s; --flight-top: 20px;
+  --flight-start: 4%; --flight-mid: 40%; --flight-far: 78%;
+  --perch-x: 6%; --perch-y: calc(var(--bird-sky-height) + var(--house-perch-depth));
+  top: var(--flight-top); left: var(--flight-start); right: auto; bottom: auto;
+  animation: bird-perch-flight var(--bird-cycle) ease-in-out var(--bird-offset) infinite;
+}
+.with-birdhouse .bird-visitor-1 {
+  --bird-cycle: 16s; --bird-offset: -10s; --flight-top: 23px;
+  --flight-start: 79%; --flight-mid: 36%; --flight-far: 8%; --perch-x: 79%;
+}
+.with-birdhouse .bird-visitor-2 {
+  --bird-cycle: 18s; --bird-offset: -6s; --flight-top: 12px;
+  --flight-start: 38%; --flight-mid: 72%; --flight-far: 8%;
+  --perch-x: 41%; --perch-y: calc(var(--bird-sky-height) + 5px);
+}
+.with-birdhouse .owned-bird-sky .garden-flying-bird {
+  --bird-cycle: 19s; --bird-offset: var(--delay);
+  --flight-top: calc(var(--lane) * var(--sky-lane-height) + 32px);
+  --flight-start: 3%; --flight-mid: 49%; --flight-far: calc(100% - var(--pet-size));
+  --perch-x: max(4%, calc(100% - 335px));
+  --perch-y: calc(var(--bird-sky-height) + var(--house-perch-depth) - 8px - var(--visitor-lanes) * var(--sky-lane-height));
+  animation: bird-perch-flight var(--bird-cycle) ease-in-out var(--bird-offset) infinite;
+}
+.with-birdhouse .owned-bird-sky .garden-flying-bird:nth-child(3n+2) {
+  --bird-cycle: 22s; --flight-start: 70%; --perch-x: calc(100% - 75px);
+  animation-duration: var(--bird-cycle);
+}
+.with-birdhouse .owned-bird-sky .garden-flying-bird:nth-child(3n+3) {
+  --bird-cycle: 25s; --flight-start: 42%; --perch-x: max(17%, calc(100% - 220px));
+  --perch-y: calc(var(--bird-sky-height) + 5px - 8px - var(--visitor-lanes) * var(--sky-lane-height));
+  animation-duration: var(--bird-cycle);
+}
+@keyframes bird-perch-flight {
+  0%,100% { left: var(--flight-start); top: var(--flight-top); transform: rotate(-4deg); }
+  18% { left: var(--flight-mid); top: calc(var(--flight-top) + 5px); transform: rotate(4deg); }
+  32% { left: var(--flight-far); top: var(--flight-top); transform: rotate(0); }
+  49%,70% { left: var(--perch-x); top: var(--perch-y); transform: rotate(0); }
+  84% { left: var(--flight-mid); top: calc(var(--flight-top) + 13px); transform: rotate(-8deg); }
+}
+.with-birdhouse .bird-visitor .bird-flapping-wing,
+.with-birdhouse .garden-flying-bird .bird-flapping-wing {
+  animation: bird-wing-flap .42s ease-in-out infinite,
+    bird-wing-rest var(--bird-cycle) linear var(--bird-offset) infinite;
+}
+@keyframes bird-wing-rest { 0%,46%,74%,100% { opacity: 1; } 49%,70% { opacity: 0; } }
+.owned-bird-sky .garden-flying-bird .garden-pet-steps { animation: none; }
+.with-birdhouse .bird-visitor[aria-pressed="true"],
+.with-birdhouse .bird-visitor:focus-visible,
+.with-birdhouse .garden-flying-bird.animal-selected,
+.with-birdhouse .garden-flying-bird:has(:focus-visible),
+.with-birdhouse .garden-flying-bird:has(:active) { animation-play-state: paused; }
+.bird-visitor[aria-pressed="true"] .bird-flapping-wing,
+.garden-flying-bird.animal-selected .bird-flapping-wing { animation-play-state: paused; }
+@media (hover:hover) and (pointer:fine) {
+  .with-birdhouse .bird-visitor:hover, .with-birdhouse .garden-flying-bird:hover,
+  .bird-visitor:hover .bird-flapping-wing, .garden-flying-bird:hover .bird-flapping-wing { animation-play-state: paused; }
+}
+/* The released flock is temporary artwork; ownership has already been cleared. */
+.departing-flock { position: absolute; inset: 0; z-index: 16; pointer-events: none; }
+.flock-bird {
+  position: absolute; top: var(--flock-y); left: var(--flock-x); width: 58px; height: 58px;
+  animation: release-bird-flight 1.6s ease-in var(--flock-delay) both;
+}
+.flock-bird .pet-art { width: 100%; height: 100%; }
+.birdhouse-release-note { flex-basis: 100%; text-align: center; }
+.home-page:has(.shop-stage:target) .bird-flapping-wing { animation: none; opacity: 0; }
+@media (max-width: 480px) {
+  .with-birdhouse { --house-perch-depth: 145px; }
+  .with-birdhouse .birdhouse-sky { right: 9px; width: calc(100% - 18px); }
+  .with-birdhouse .bird-visitor-1 { --perch-x: 76%; --flight-start: 76%; }
+  .with-birdhouse .owned-bird-sky .garden-flying-bird { --perch-x: 7%; }
+  .with-birdhouse .owned-bird-sky .garden-flying-bird:nth-child(3n+2) { --perch-x: 73%; }
+  .with-birdhouse .owned-bird-sky .garden-flying-bird:nth-child(3n+3) { --perch-x: 40%; }
+  .birdhouse-structure.house-menu-open { height: 250px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .with-birdhouse .bird-visitor, .with-birdhouse .owned-bird-sky .garden-flying-bird { animation: none; left: var(--flight-start); top: var(--flight-top); }
+  .animated-bird-art .bird-flapping-wing { animation: none; opacity: 0; }
+  .flock-bird { animation: none; }
+}
