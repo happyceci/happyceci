@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { PetStudio } from "../components/PetStudio";
 import { AnimalGames, PrizeChest, usePrizeProgress } from "../components/AnimalGames";
 import { CoinBalance, ExchangeControls, ShopScene, GardenScene, GardenFollower } from "../components/GardenShop";
-import { hasGarden } from "../components/shopEconomy";
+import { hasGarden, availableFood } from "../components/shopEconomy";
 import { upgradePetImage } from "../components/petImage";
 
 const petStorageKey = "happyceci.saved-pet.v2";
@@ -14,7 +14,7 @@ const petHelpSteps = [
   "If you have won a shape mold, select it, pick a color, and tap the paper to draw a perfect shape.",
   "Use the eraser, Undo, or Clear paper if you make a mistake.",
   "When your pet is ready, tap Save my pet. Your pet will follow you around the website, and sometimes it will move.",
-  "Tap your pet and choose Feed pet. A green plus one will appear above its head for three seconds.",
+  "Grow strawberries in your garden. Tap your pet and choose Feed pet to use one strawberry. A green plus one will appear above its head for three seconds.",
   "If you want to remove your pet, tap it and choose Delete pet."
 ];
 
@@ -29,6 +29,7 @@ function Home() {
   const [savedPet, setSavedPet] = useState<string | null>(null);
   const [petMenuOpen, setPetMenuOpen] = useState(false);
   const [feedFlash, setFeedFlash] = useState(0);
+  const [feedError, setFeedError] = useState("");
   const [readingHelp, setReadingHelp] = useState(false);
   const [speechError, setSpeechError] = useState("");
   const helpSpeech = useRef<SpeechSynthesisUtterance | null>(null);
@@ -156,6 +157,9 @@ function Home() {
   }, []);
 
   function feedPet() {
+    const result = prizes.feedDrawnPet();
+    if (!result.ok) { setFeedError(result.message); return; }
+    setFeedError("");
     setPetMenuOpen(false);
     setFeedFlash((flash) => flash + 1);
   }
@@ -329,7 +333,7 @@ function Home() {
             aria-label="My pet"
             aria-expanded={petMenuOpen}
             aria-controls={petMenuOpen ? "pet-actions" : undefined}
-            onClick={() => setPetMenuOpen((open) => !open)}
+            onClick={() => { setFeedError(""); setPetMenuOpen((open) => !open); }}
           >
             <img src={savedPet} alt="Your saved pet drawing" />
           </button>
@@ -338,7 +342,8 @@ function Home() {
           )}
           {petMenuOpen && (
             <div id="pet-actions" className="saved-pet-actions">
-              <button className="feed-pet-button" type="button" onClick={feedPet}>Feed pet</button>
+              <button className="feed-pet-button" type="button" onClick={feedPet}>🍓 Feed pet ({availableFood(economy, "strawberry")})</button>
+              {feedError && <span className="pet-full-label" role="status">{feedError}</span>}
               <button className="delete-pet-button" type="button" onClick={deletePet}>Delete pet</button>
             </div>
           )}

@@ -239,11 +239,24 @@ export function chooseDrawnPet(e: Economy): Change {
 export function isHungry(pet: { lastFed: number }, now: number = Date.now()) {
   return !pet.lastFed || now - pet.lastFed >= HUNGER_INTERVAL;
 }
+// Use one harvested berry, or pick a ripe strawberry directly from its plant.
+export function takeStrawberry(e: Economy): Change {
+  if (availableFood(e, "strawberry") < 1) return fail(e, "No strawberries! Grow and harvest strawberries in your garden first.");
+  if ((e.food.strawberry || 0) > 0) {
+    return success({ ...e, food: { ...e.food, strawberry: e.food.strawberry - 1 } }, "Your pet enjoyed a strawberry!");
+  }
+  const ripe = e.plants.find(p => p.kind === "strawberry" && p.growth >= MATURE);
+  if (!ripe) return fail(e, "No strawberries! Grow and harvest strawberries in your garden first.");
+  return success({ ...e, gardenReady: hasBloom(e), plants: e.plants.map(p => p.id === ripe.id ? { ...p, growth: 0 } : p) }, "Your pet enjoyed a strawberry!");
+}
 export function feedSnack(e: Economy, id: string, now: number = Date.now()): Change {
   const pet = petInfo(e, id);
   if (!pet) return fail(e, "Choose a pet first.");
   if (!isHungry(pet, now)) return fail(e, pet.name + " is not hungry yet.");
-  return success({ ...e, animals: e.animals.map(animal => animal.id === pet.id ? { ...animal, lastFed: now } : animal) }, pet.name + " enjoyed a strawberry!");
+  const snack = takeStrawberry(e);
+  if (!snack.ok) return snack;
+  const growth = Math.min(PET_MATURE, pet.growth + 1);
+  return success({ ...snack.next, animals: snack.next.animals.map(animal => animal.id === pet.id ? { ...animal, growth, lastFed: now } : animal) }, pet.name + " enjoyed a strawberry!");
 }
 export function feedCompanion(e: Economy, now: number = Date.now()): Change {
   return e.companionPet ? feedSnack(e, e.companionPet, now) : fail(e, "Choose a pet first.");
