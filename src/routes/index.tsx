@@ -212,7 +212,6 @@ function Home() {
         <div className="pet-buttons" aria-label="Draw a Pet choices">
           <a className="pet-choice" href="#pet-help" onClick={() => readPetHelp()}>Help</a>
           <a className="pet-choice" href="#pet-studio">Create now</a>
-          {savedPet && economy.drawnPetHidden && <button className="pet-choice restore-drawing" type="button" onClick={() => { prizes.chooseDrawnPet(); setPetMenuOpen(false); setFeedFlash(0); }}>Use my drawn pet</button>}
         </div>
       </section>
       <section id="pet-help" className="pet-help-stage" aria-label="Draw a Pet help">

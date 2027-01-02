@@ -103,7 +103,7 @@ export function readEconomy(value: unknown, earnedStars: number): Economy {
   }
   const petId = (id: unknown) => typeof id === "string" && animals.some(pet => pet.id === id) ? id : null;
   return { gardenReady: !!owned.garden && (data.gardenReady === true || plants.some(p => p.growth >= MATURE)),
-    food, animals, companionPet: petId(data.companionPet), drawnPetHidden: data.drawnPetHidden === true || !!petId(data.companionPet),
+    food, animals, companionPet: petId(data.companionPet), drawnPetHidden: !!petId(data.companionPet),
     coins: clampInt(data.coins, MAX_COINS), spentStars: clampInt(data.spentStars, earnedStars), owned, plants,
     activePet: petId(data.activePet), activeCan: active(data.activeCan, "can"), activeDecor: active(data.activeDecor, "decor"),
     nextPlantId: plants.reduce((max, p) => Math.max(max, p.id + 1), Math.max(1, clampInt(data.nextPlantId, Number.MAX_SAFE_INTEGER - 1))) };
@@ -229,7 +229,7 @@ export function chooseCompanion(e: Economy, id: string): Change {
   return success({ ...e, companionPet: id, activePet: id, drawnPetHidden: true }, pet.name + " will follow you around the games!");
 }
 export function clearCompanion(e: Economy): Change {
-  return success({ ...e, companionPet: null, activePet: null, drawnPetHidden: true }, "Your animal has stopped following you and is back in the garden.");
+  return success({ ...e, companionPet: null, activePet: null, drawnPetHidden: false }, "Your animal has stopped following you and is back in the garden.");
 }
 
 export function chooseDrawnPet(e: Economy): Change {
