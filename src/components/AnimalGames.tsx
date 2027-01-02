@@ -3,7 +3,7 @@ import { accountStorageKey, gameAccountId, gameStorageKey } from "./accountStora
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { drawingPrizes, drawingPrize, isMoldTool, type PrizeTool } from "./prizeCatalog";
 
-import { MAX_COINS, emptyEconomy, readEconomy, exchangeStars, buyItem, useItem, waterPlant, sellPlant, sellPet, adoptBird, releaseBird, removeBirdhouse, sellBirdhouse, harvestPlant, feedAnimal, chooseCompanion, clearCompanion, chooseDrawnPet, feedSnack, takeStrawberry, managePurchase, restoreStored, fortifyGarden, inspectFence, repairFence, wolfVisit, cleanGardenMess, type ManageTarget, type ManageAction, type Economy, type ActionResult } from "./shopEconomy";
+import { MAX_COINS, emptyEconomy, readEconomy, exchangeStars, buyItem, useItem, waterPlant, dragonGardenTurn, sellPlant, sellPet, adoptBird, releaseBird, removeBirdhouse, sellBirdhouse, harvestPlant, feedAnimal, chooseCompanion, clearCompanion, chooseDrawnPet, feedSnack, takeStrawberry, managePurchase, restoreStored, fortifyGarden, inspectFence, repairFence, wolfVisit, cleanGardenMess, type ManageTarget, type ManageAction, type Economy, type ActionResult } from "./shopEconomy";
 
 const prizeKey = "happyceci.animal-prizes.v1";
 type PrizeProgress = { won: number; claimed: number; matchWins: number; downgraded: number[]; economy: Economy; ownerGift?: { playerId: string; credited: number } };
@@ -206,6 +206,13 @@ export function usePrizeProgress() {
     buy: (id: string) => apply(e => buyItem(e, id)),
     use: (id: string, target?: number) => apply(e => useItem(e, id, target)),
     water: (target: number) => apply(e => waterPlant(e, target)),
+    helpDragon: (previousDragonId?: string, previousPlantId?: number) => {
+      const latest = current.current;
+      const inGarden = typeof window !== "undefined" && window.location.hash === "#my-garden" && !document.hidden;
+      const result = dragonGardenTurn(latest.economy, inGarden, previousDragonId, previousPlantId);
+      if (result.work) update({ ...latest, economy: result.next });
+      return result.work;
+    },
     manage: (target: ManageTarget, action: ManageAction) => apply(e => managePurchase(e, target, action)),
     restore: (target: ManageTarget) => apply(e => restoreStored(e, target)),
     fortify: () => apply(fortifyGarden),

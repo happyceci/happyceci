@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { catalog, hasGarden, hasBloom, shopItem, purchaseBlock, repeatable, MAX_COINS, STAR_VALUE, MATURE, PET_MATURE, petInfo, availableFood, cravingInfo, cravings, isHungry, decorationsPlaced, managedItem, GARDEN_PROTECTION_PRICE, WOLF_WARNING_MS, WOLF_MIN_WAIT_MS, WOLF_MAX_WAIT_MS, messInfo, localGardenDay, type ManageAction, type ManageTarget, type ShopItem, type Economy, type ActionResult } from "./shopEconomy";
+import { catalog, hasGarden, hasBloom, shopItem, purchaseBlock, repeatable, MAX_COINS, STAR_VALUE, MATURE, PET_MATURE, DRAGON_HELP_INTERVAL, gardenDragons, petInfo, availableFood, cravingInfo, cravings, isHungry, decorationsPlaced, managedItem, GARDEN_PROTECTION_PRICE, WOLF_WARNING_MS, WOLF_MIN_WAIT_MS, WOLF_MAX_WAIT_MS, messInfo, localGardenDay, type ManageAction, type ManageTarget, type ShopItem, type Economy, type ActionResult, type DragonWork } from "./shopEconomy";
 
 type Buy = (id: string) => ActionResult;
 type Use = (id: string, target?: number) => ActionResult;
@@ -337,12 +337,59 @@ function useWolfWarning(enabled: boolean, resolve: () => void) {
   }, [enabled, inGarden]);
   return enabled && inGarden && warning;
 }
+// Garden scenes stay mounted on other game pages, so both the timer and
+// action double-check that the player is actually in the visible garden.
+function useDragonHelper(enabled: boolean, help: (previousDragonId?: string, previousPlantId?: number) => DragonWork | null) {
+  const [work, setWork] = useState<DragonWork | null>(null);
+  const latest = useRef(help);
+  const previous = useRef<{ dragonId?: string; plantId?: number }>({});
+  latest.current = help;
+  useEffect(() => {
+    let timer: number | undefined;
+    let clearWork: number | undefined;
+    const here = () => enabled && window.location.hash === "#my-garden" && !document.hidden;
+    function stop() {
+      if (timer !== undefined) window.clearInterval(timer);
+      if (clearWork !== undefined) window.clearTimeout(clearWork);
+      timer = undefined;
+      clearWork = undefined;
+    }
+    function tick() {
+      if (!here()) { stop(); setWork(null); return; }
+      const next = latest.current(previous.current.dragonId, previous.current.plantId);
+      if (!next) return;
+      previous.current = { dragonId: next.dragonId, plantId: next.plantId };
+      setWork(next);
+      if (clearWork !== undefined) window.clearTimeout(clearWork);
+      clearWork = window.setTimeout(() => setWork(null), 3000);
+    }
+    function sync() {
+      stop();
+      setWork(null);
+      if (here()) timer = window.setInterval(tick, DRAGON_HELP_INTERVAL);
+    }
+    sync();
+    window.addEventListener("hashchange", sync);
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("pagehide", stop);
+    window.addEventListener("pageshow", sync);
+    return () => {
+      stop();
+      window.removeEventListener("hashchange", sync);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("pagehide", stop);
+      window.removeEventListener("pageshow", sync);
+    };
+  }, [enabled]);
+  return work;
+}
 type GardenActions = {
   economy: Economy; use: Use; manage: Manage; restore: Restore; water: (id: number) => ActionResult; fortify: () => ActionResult; inspect: () => ActionResult; repair: () => ActionResult; wolf: () => ActionResult; clean: (id: number) => ActionResult;
+  helpDragon: (previousDragonId?: string, previousPlantId?: number) => DragonWork | null;
   adoptBird: () => ActionResult; releaseBird: (id: string) => ActionResult; harvest: (id: number) => ActionResult;
   feed: (id: string, food: string) => ActionResult; choose: (id: string) => ActionResult; snack: (id: string) => ActionResult; clear: () => ActionResult;
 };
-export function GardenScene({ economy, use, manage, restore, water, fortify, inspect, repair, wolf, clean, adoptBird, releaseBird, harvest, feed, choose, snack, clear }: GardenActions) {
+export function GardenScene({ economy, use, manage, restore, water, fortify, inspect, repair, wolf, clean, adoptBird, releaseBird, harvest, feed, choose, snack, clear, helpDragon }: GardenActions) {
   const tap = useDoubleTap();
   const management = useManageMenu(economy, (target, action) => {
     const change = () => manage(target, action);
@@ -355,6 +402,8 @@ export function GardenScene({ economy, use, manage, restore, water, fortify, ins
   const [selectedAnimal, setSelectedAnimal] = useState<string | null>(null);
   const [selectedMess, setSelectedMess] = useState<number | null>(null);
   const dirtySpots = economy.gardenMess ?? [];
+  const hasGrownDragon = gardenDragons(economy).length > 0;
+  const dragonWork = useDragonHelper(hasGrownDragon, helpDragon);
   const [today, setToday] = useState("");
   useEffect(() => {
     const updateDay = () => setToday(localGardenDay());
@@ -439,6 +488,7 @@ export function GardenScene({ economy, use, manage, restore, water, fortify, ins
         <span className="garden-pet-steps" aria-hidden="true"><span className="garden-animal-body"><PetArt kind={pet.animalKind} grown={pet.grown} flying={flying} /></span></span>
       </button>
       {isHungry(pet, now) && <button className="garden-hunger-bubble" type="button" aria-label={"Feed " + petLabel(economy, pet) + " " + craving.article} onClick={() => feedSnackNow(pet.id)}>{craving.icon}</button>}
+      {dragonWork?.dragonId === pet.id && <span className="garden-animal-plus" style={{ color: "#096c86", textShadow: "0 1px 3px white", pointerEvents: "none" }} aria-hidden="true">{dragonWork.icon}</span>}
       {fedAnimal === pet.id && feedFlash > 0 && <span key={feedFlash} className="garden-animal-plus" aria-hidden="true">+1</span>}
     </div>;
   }
@@ -465,6 +515,7 @@ export function GardenScene({ economy, use, manage, restore, water, fortify, ins
       </button>}
     </div>}
     {!hasGarden(economy) ? <div className="garden-locked"><span>🏡</span><h2>{economy.owned.garden ? "Your garden is put away" : "Buy your garden for " + coin + " 300"}</h2>{economy.owned.garden ? <button className="shop-use" type="button" onClick={() => show(use("garden"))}>Restore garden</button> : <a className="shop-use" href="#animal-shop">Go to shop</a>}</div> : <>
+      {hasGrownDragon && <div role="status" style={{ margin: "10px 0", padding: "8px 12px", borderRadius: 14, background: "#e8f8d9", color: "#275d32", fontWeight: 700, textAlign: "center" }}>{dragonWork ? dragonWork.icon + " " + dragonWork.message : "🐉 Your grown dragon is helping in the garden!"}</div>}
       <div className={"garden-landscape" + (economy.gardenFortified ? " fortified-garden" : "") + (hasSkyBirds ? " has-sky-birds" : "") + (visitorLanes ? " with-birdhouse" : "")} style={{ "--sky-lanes": skyLanes, "--visitor-lanes": visitorLanes, "--owned-bird-lanes": birdLanes } as CSSProperties}>
         <div className="garden-sky" aria-hidden="true"><span>☁️</span><span>☀️</span><span>☁️</span></div>
         <div className="garden-fence" aria-hidden="true">{Array.from({ length: visibleHoles }, (_, i) => <span className="fence-hole" key={i} style={{ left: (18 + i * 28) + "%" }} />)}</div>
@@ -491,7 +542,8 @@ export function GardenScene({ economy, use, manage, restore, water, fortify, ins
               }}>
                 <span className="plant-display">
                   {grown && <span className="plant-sparkles" aria-hidden="true">✦ <span>✧</span> ✦</span>}
-                  {watered === plant.id && <span className="water-drops" key={waterCount} aria-hidden="true">💧 💧 💧</span>}
+                  {dragonWork?.plantId === plant.id && (dragonWork.action === "water" ? <span className="water-drops" aria-hidden="true">💧 💧 💧</span> : <span className="water-drops" aria-hidden="true">{dragonWork.icon} +1</span>)}
+                  {watered === plant.id && dragonWork?.plantId !== plant.id && <span className="water-drops" key={waterCount} aria-hidden="true">💧 💧 💧</span>}
                   <span className={"plant-emoji plant-growth-" + plant.growth} aria-hidden="true">{plant.growth === 0 ? "🌱" : plant.growth === 1 ? "🌿" : item?.icon}</span>
                   <span className="garden-pot" style={{ "--pot-color": shopItem(plant.pot)?.color ?? "#b87950" } as CSSProperties} aria-hidden="true"/>
                 </span>
@@ -526,6 +578,7 @@ export function GardenScene({ economy, use, manage, restore, water, fortify, ins
             <h2>{petLabel(economy, animal)}</h2>
             <div className="care-growth">{animal.grown ? "✨ Fully grown!" : "Growth: " + animal.growth + " / " + PET_MATURE}</div>
           </div><button className="care-close" type="button" aria-label="Close animal controls" onClick={() => setSelectedAnimal(null)}>×</button></div>
+          {animal.animalKind === "dragon" && animal.grown && <p>Helps water plants and harvest food while you are in the garden.</p>}
           <div className="care-feed">
             {isHungry(animal, now) && wanted && <button className="care-feed-button" type="button" onClick={() => feedSnackNow(animal.id)}>{wanted.icon} Feed hungry pet ({availableFood(economy, wanted.id)})</button>}
             {!animal.grown && (foods.length ? foods.filter(food => !isHungry(animal, now) || food.id !== animal.craving).map(food => <button key={food.id} className="care-feed-button" type="button" onClick={() => { const result = feed(animal.id, food.id); show(result); if (result.ok) { setFedAnimal(animal.id); setFeedFlash(i => i + 1); } }}>Grow with {food.icon} {food.name} <span>×{availableFood(economy, food.id)}</span></button>) :

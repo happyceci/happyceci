@@ -3,6 +3,7 @@ export const STARTING_COINS = 900;
 export const STAR_VALUE = 100;
 export const MATURE = 3;
 export const PET_MATURE = 3;
+export const DRAGON_HELP_INTERVAL = 8000;
 export const HUNGER_INTERVAL = 60_000;
 export const GARDEN_PROTECTION_PRICE = 500;
 export const WOLF_WARNING_MS = 12_000;
@@ -29,7 +30,7 @@ export const catalog: ShopItem[] = [
   { id: "kitten", name: "Kitten", icon: "🐱", kind: "pet", price: 200, rarity: "Uncommon", description: "A playful little cat." },
   { id: "puppy", name: "Puppy", icon: "🐶", kind: "pet", price: 250, rarity: "Uncommon", description: "A happy wagging friend." },
   { id: "fox", name: "Red fox", icon: "🦊", kind: "pet", price: 450, rarity: "Rare", description: "A woodland companion." },
-  { id: "dragon", name: "Baby dragon", icon: "🐲", kind: "pet", price: 1800, rarity: "Legendary", description: "A magical little dragon." },
+  { id: "dragon", name: "Baby dragon", icon: "🐲", kind: "pet", price: 1800, rarity: "Legendary", description: "A magical little dragon. When fully grown, it waters plants and harvests food while you visit your garden." },
   { id: "bird", name: "Baby bird", icon: "🐦", kind: "pet", price: 100, rarity: "Common", description: "A cheerful little blue songbird." },
   { id: "daisy", name: "Daisy", icon: "🌼", kind: "plant", price: 50, rarity: "Common", description: "A sunny little flower." },
   { id: "sunflower", name: "Sunflower", icon: "🌻", kind: "plant", price: 80, rarity: "Common", description: "Grow a bright golden bloom." },
@@ -311,6 +312,32 @@ export function harvestPlant(e: Economy, target: number): Change {
   if (!plant || plant.stored || !item?.food || plant.growth < MATURE) return fail(e, "Grow a food plant until it glows first!");
   return success({ ...e, gardenReady: true, food: { ...e.food, [item.id]: (e.food[item.id] || 0) + 1 }, plants: e.plants.map(p => p.id === target ? { ...p, growth: 0 } : p) },
     "Harvested " + item.name + "! Tap a garden animal to feed it.");
+}
+export type DragonWork = { dragonId: string; plantId: number; action: "water" | "harvest"; icon: string; message: string };
+export function gardenDragons(e: Economy) {
+  return hasGarden(e) ? e.animals.filter(p => !p.stored && p.kind === "dragon" && p.growth >= PET_MATURE) : [];
+}
+// One real garden action per turn. A ripe crop is harvested before watering;
+// neither stored plants nor baby/stored dragons can participate.
+export function dragonGardenTurn(e: Economy, inGarden: boolean, previousDragonId?: string, previousPlantId?: number): { next: Economy; work: DragonWork | null } {
+  if (!inGarden) return { next: e, work: null };
+  const dragons = gardenDragons(e);
+  if (!dragons.length) return { next: e, work: null };
+  const dragon = dragons[(dragons.findIndex(p => p.id === previousDragonId) + 1) % dragons.length];
+  const plants = e.plants.filter(p => !p.stored).sort((a, b) => a.id - b.id);
+  const start = plants.findIndex(p => p.id > (previousPlantId ?? 0));
+  const ordered = start < 0 ? plants : [...plants.slice(start), ...plants.slice(0, start)];
+  const ripe = ordered.find(p => p.growth >= MATURE && shopItem(p.kind)?.food);
+  const plant = ripe ?? ordered.find(p => p.growth < MATURE);
+  if (!plant) return { next: e, work: null };
+  const item = shopItem(plant.kind);
+  const result = ripe ? harvestPlant(e, plant.id) : waterPlant(e, plant.id);
+  if (!result.ok) return { next: e, work: null };
+  return {
+    next: result.next,
+    work: { dragonId: dragon.id, plantId: plant.id, action: ripe ? "harvest" : "water", icon: ripe ? item?.icon ?? "🌾" : "💧",
+      message: ripe ? "Your dragon harvested " + item?.name + "!" : "Your dragon watered " + item?.name + "!" }
+  };
 }
 export function availableFood(e: Economy, id: string) {
   return (e.food[id] || 0) + (hasGarden(e) ? e.plants.filter(p => !p.stored && p.kind === id && p.growth >= MATURE).length : 0);
