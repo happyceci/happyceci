@@ -1,4 +1,5 @@
-import { gameStorageKey } from "./accountStorage";
+import { calculateGift } from "./giftDelivery";
+import { accountStorageKey, gameAccountId, gameStorageKey } from "./accountStorage";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { drawingPrizes, drawingPrize, isMoldTool, type PrizeTool } from "./prizeCatalog";
 
@@ -58,60 +59,117 @@ export function usePrizeProgress() {
   }, []);
   const [playerId, setPlayerId] = useState("");
   const [giftNotice, setGiftNotice] = useState(0);
+  const [giftStatus, setGiftStatus] = useState("");
+  const [pendingGiftCoins, setPendingGiftCoins] = useState(0);
+  const [giftChecking, setGiftChecking] = useState(false);
+  const checkGiftRef = useRef<() => void>(() => {});
   useEffect(() => {
-    let live = true, busy = false;
+    let live = true, busy = false, manualRequested = false;
     let noticeTimer: number | undefined;
-    const pulse = async () => {
-      if (!live || busy || document.hidden || !window.location.hash || window.location.hash === "#home") return;
+    const pulse = async (manual = false) => {
+      if (!live || document.hidden) return;
+      if(manual){manualRequested=true;setGiftChecking(true);setGiftStatus("Checking for gifts…");}
+      if (busy) return;
       busy = true;
+      let resultMessage = "";
       const sync = async () => {
         if (!live) return;
         const saved = readProgress();
-        const response = await fetch("/api/player/pulse", {
+        const expectedAccountId=gameAccountId();
+        const post=(data:object)=>fetch("/api/player/pulse", {
           method: "POST", headers: {"Content-Type": "application/json"},
           credentials: "same-origin", cache: "no-store",
-          body: JSON.stringify({id: saved.ownerGift?.playerId, ack: saved.ownerGift?.credited}),
+          body: JSON.stringify({...data,expectedAccountId}),
+          signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(10000):undefined,
         });
-        if (!response.ok || !live) return;
+        const response = await post({id:saved.ownerGift?.playerId,ack:saved.ownerGift?.credited,balance:saved.economy.coins});
+        if(!live)return;
+        if(response.status===409){
+          // Don't credit anything into another account's browser save.
+          const changed=await response.json();
+          if(typeof changed.accountId==="string"&&/^[0-9a-f-]{36}$/i.test(changed.accountId)){
+            localStorage.setItem(accountStorageKey,changed.accountId);
+            window.location.reload();
+          }else if(changed.accountId===null){
+            localStorage.removeItem(accountStorageKey);
+            window.location.reload();
+          }
+          resultMessage="Your account changed. Refresh and try again.";
+          return;
+        }
+        if(!response.ok){
+          resultMessage=response.status===401?"Sign in again to receive your coins.":"Could not check for gifts. Try again.";
+          return;
+        }
         const gift = await response.json();
-        if (typeof gift.id !== "string" || !Number.isSafeInteger(gift.totalSent) || !Number.isSafeInteger(gift.credited)) return;
+        if (typeof gift.id !== "string" || !Number.isSafeInteger(gift.totalSent) || !Number.isSafeInteger(gift.credited) || gift.totalSent<gift.credited || gift.credited<0) {
+          resultMessage="Could not check for gifts. Try again.";
+          return;
+        }
+        if(gift.registered&&gift.id!==expectedAccountId){resultMessage="Your account changed. Refresh and try again.";return;}
         setPlayerId(gift.id);
         const latest = readProgress();
-        const previous = Math.min(gift.totalSent, Math.max(gift.credited, latest.ownerGift?.playerId === gift.id ? latest.ownerGift.credited : 0));
-        const amount = Math.max(0, Math.min(MAX_COINS - latest.economy.coins, gift.totalSent - previous));
-        const credited = previous + amount;
+        const localCredited=latest.ownerGift?.playerId === gift.id ? latest.ownerGift.credited : 0;
+        const {amount,credited,pending}=calculateGift(latest.economy.coins,localCredited,gift.credited,gift.totalSent,MAX_COINS);
         if (amount || latest.ownerGift?.playerId !== gift.id || latest.ownerGift.credited !== credited) {
           const next = {...latest, ownerGift:{playerId:gift.id,credited}, economy:{...latest.economy,coins:latest.economy.coins+amount}};
-          // Persist before acknowledging; reloads never add the same gift twice.
-          localStorage.setItem(gameStorageKey(prizeKey), JSON.stringify(next));
+          // The receipt and balance are stored together before acknowledgement.
+          try{localStorage.setItem(gameStorageKey(prizeKey), JSON.stringify(next));}
+          catch{resultMessage="Your browser could not save the coins. Free some storage and check again.";setPendingGiftCoins(Math.max(0,gift.totalSent-gift.credited));return;}
           current.current = next;
           setProgress(next);
           if(amount) {
+            resultMessage="You received "+amount+" game coins!";
+            setGiftStatus(resultMessage);
             setGiftNotice(amount);
             window.clearTimeout(noticeTimer);
-            noticeTimer = window.setTimeout(() => setGiftNotice(0), 6000);
+            noticeTimer = window.setTimeout(() => setGiftNotice(0), 7000);
           }
         }
+        setPendingGiftCoins(pending);
+        if(pending>0&&!resultMessage)resultMessage="Your wallet is full. Coins are waiting until you spend some.";
+        if(!resultMessage)resultMessage="No new coins waiting.";
         if (credited > gift.credited) {
-          await fetch("/api/player/pulse", {method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",cache:"no-store",body:JSON.stringify({id:gift.id,ack:credited})});
+          // Send the new balance alongside the receipt, even when a prior
+          // acknowledgement was interrupted after the local save succeeded.
+          const ack = await post({id:gift.id,ack:credited,balance:current.current.economy.coins});
+          if(!ack.ok&&ack.status!==409&&!amount)resultMessage="Coins saved. Checking delivery again soon.";
         }
       };
       try {
-        if (navigator.locks) await navigator.locks.request("happyceci-owner-gift", sync);
-        else await sync();
-      } catch { /* Offline play continues normally; retry next time. */ }
-      finally { busy = false; }
+        let acquired=false;
+        if (navigator.locks?.request) {
+          try{await navigator.locks.request("happyceci-owner-gift",async()=>{acquired=true;await sync();});}
+          catch(error){if(acquired)throw error;await sync();}
+        } else await sync();
+      } catch { resultMessage="Could not check for coins. Check your connection and try again."; }
+      finally {
+        busy = false;
+        if(live){
+          if(manualRequested){setGiftStatus(resultMessage || "Checking again soon.");setGiftChecking(false);}
+          else if(resultMessage.startsWith("Could not")||resultMessage.startsWith("Sign in")||resultMessage.startsWith("Your browser"))setGiftStatus(resultMessage);
+          else if(resultMessage==="No new coins waiting.")setGiftStatus(old=>old.startsWith("Could not")||old.startsWith("Sign in")||old.startsWith("Your browser")?"":old);
+        }
+        manualRequested=false;
+      }
     };
+    checkGiftRef.current=()=>void pulse(true);
+    const check=()=>void pulse();
     void pulse();
-    const timer = window.setInterval(pulse, 30000);
-    window.addEventListener("hashchange", pulse);
-    document.addEventListener("visibilitychange", pulse);
+    const timer = window.setInterval(check, 10000);
+    window.addEventListener("hashchange", check);
+    window.addEventListener("focus", check);
+    window.addEventListener("pageshow", check);
+    document.addEventListener("visibilitychange", check);
     return () => {
       live = false;
+      checkGiftRef.current=()=>{};
       window.clearInterval(timer);
       window.clearTimeout(noticeTimer);
-      window.removeEventListener("hashchange", pulse);
-      document.removeEventListener("visibilitychange", pulse);
+      window.removeEventListener("hashchange", check);
+      window.removeEventListener("focus", check);
+      window.removeEventListener("pageshow", check);
+      document.removeEventListener("visibilitychange", check);
     };
   }, []);
   function update(next: PrizeProgress) {
@@ -143,7 +201,7 @@ export function usePrizeProgress() {
     if (result.ok) update({ ...latest, economy: result.next });
     return { ok: result.ok, message: result.message };
   }
-  return { progress, playerId, giftNotice, win, claim, stars: earnedStars(progress) - progress.economy.spentStars,
+  return { progress, playerId, giftNotice, giftStatus, pendingGiftCoins, giftChecking, checkGifts:()=>checkGiftRef.current(), win, claim, stars: earnedStars(progress) - progress.economy.spentStars,
     exchange: () => apply(exchangeStars),
     buy: (id: string) => apply(e => buyItem(e, id)),
     use: (id: string, target?: number) => apply(e => useItem(e, id, target)),

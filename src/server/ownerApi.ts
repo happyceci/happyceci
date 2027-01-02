@@ -11,7 +11,7 @@ const PLAYER_COOKIE = "__Host-happyceci_player";
 const ACCOUNT_COOKIE = "__Host-happyceci_account";
 const BROWSER_COOKIE = "__Host-happyceci_auth_browser";
 const OWNER_COOKIE = "__Host-happyceci_owner";
-const actions = new Set(["list", "grant", "name", "logout", "status"]);
+const actions = new Set(["list", "grant", "name", "logout", "status", "move-gift"]);
 async function hash(text: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
@@ -125,7 +125,7 @@ export async function handleOwnerApi(request: Request, bindings: PlayerBindings)
       const account = cookieValue(request,ACCOUNT_COOKIE);
       const owner = cookieValue(request,OWNER_COOKIE);
       const allowOwner = requireAccount && owner && (await call("status",{token:await hash(owner)})).ok;
-      const result = await call("pulse", { token: await hash(raw), accountToken: account?await hash(account):"", requireAccount:requireAccount&&!allowOwner, id: b.id, ack: b.ack });
+      const result = await call("pulse", { token: await hash(raw), accountToken: account?await hash(account):"", requireAccount:requireAccount&&!allowOwner, expectedAccountId:b.expectedAccountId, id: b.id, ack: b.ack,balance:b.balance });
       const headers = new Headers(result.headers);
       if (result.ok) headers.set("Set-Cookie", cookie(PLAYER_COOKIE, raw, 90 * 86400));
       return new Response(result.body, {status:result.status,headers});
@@ -144,7 +144,7 @@ export async function handleOwnerApi(request: Request, bindings: PlayerBindings)
     if (!actions.has(action)) return json({error:"Not found"},404);
     const raw = cookieValue(request, OWNER_COOKIE);
     if (!raw) return json({error:"Please sign in as owner"},401);
-    const result = await call(action,{token:await hash(raw),id:b.id,amount:b.amount,nickname:b.nickname});
+    const result = await call(action,{token:await hash(raw),id:b.id,amount:b.amount,nickname:b.nickname,targetId:b.targetId});
     if (action === "logout") {
       const headers = new Headers(result.headers);
       headers.set("Set-Cookie",cookie(OWNER_COOKIE,"",0));

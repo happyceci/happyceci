@@ -236,6 +236,11 @@ function Home() {
     }
   }
 
+  const giftCheck = <div style={{display:"flex",alignItems:"center",justifyContent:"center",flexWrap:"wrap",gap:6,maxWidth:"min(420px,90vw)"}}>
+    <button className="language-menu-button" type="button" disabled={prizes.giftChecking} onClick={prizes.checkGifts}>🎁 Check for coins</button>
+    {prizes.pendingGiftCoins>0&&<small style={{padding:"5px 9px",borderRadius:10,background:"#fff9"}}>{prizes.pendingGiftCoins} coins waiting</small>}
+    {prizes.giftStatus&&<small role="status" style={{textAlign:"center",padding:"5px 9px",borderRadius:10,background:"#fff9",flexBasis:"100%"}}>{prizes.giftStatus}</small>}
+  </div>;
   return (
     <main ref={language.root} className="home-page">
       <section id="garden" className="garden-stage" aria-label="Graveyard with a gravestone">
@@ -361,6 +366,7 @@ function Home() {
           {hasGarden(economy) && <a className="game-choice" href="#my-garden">Garden</a>}
         </div>
         <LanguageButton language={language} />
+        {giftCheck}
         {playerAccount.enabled && (playerAccount.signedIn ? <a className="language-menu-button" href="/account">My account</a> : <a className="language-menu-button" href="/login">Sign in</a>)}
         {ownerSignedIn && <a href="/owner" className="language-menu-button" style={{position:"absolute",top:80,right:16,fontSize:"0.9rem",padding:"10px 14px",zIndex:20,whiteSpace:"nowrap",textDecoration:"none"}}>Owner dashboard</a>}
         {prizes.playerId && <small className="player-gift-info" style={{position:"absolute",bottom:12,left:"50%",transform:"translateX(-50%)",textAlign:"center",maxWidth:"90%",background:"#ffffffdc",padding:"6px 12px",borderRadius:12}}>Player ID: <span data-no-translate>{prizes.playerId.slice(0,8).toUpperCase()}</span> · The owner can send you game coins.</small>}
@@ -372,6 +378,8 @@ function Home() {
             Start <span aria-hidden="true">→</span>
           </a>
           <LanguageButton language={language} />
+          <CoinBalance amount={economy.coins} />
+          {giftCheck}
           {playerAccount.enabled && (playerAccount.signedIn ? <a className="language-menu-button" href="/account">My account</a> : <a className="language-menu-button" href="/login">Sign in</a>)}
           <small style={{display:"block",marginTop:12,maxWidth:380,lineHeight:1.4}}>{playerAccount.enabled ? "Your email is private to you and the game owner. Other players cannot see it." : "An anonymous player ID and recent activity let the owner send you game coins. No real names are collected."}</small>
         </div>

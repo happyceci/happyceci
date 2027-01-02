@@ -15,6 +15,8 @@ export class Registry {
     sql.exec("CREATE INDEX IF NOT EXISTS players_seen ON players(last_seen)");
     sql.exec("CREATE TABLE IF NOT EXISTS owner_sessions (token_hash TEXT PRIMARY KEY, expires INTEGER NOT NULL)");
     this.accounts = new AccountRegistry(sql);
+    // Separate table means existing player and account records are never rewritten.
+    sql.exec("CREATE TABLE IF NOT EXISTS player_wallet_reports (player_id TEXT PRIMARY KEY, balance INTEGER NOT NULL, reported_at INTEGER NOT NULL)");
   }
   private one(query: string, ...args: (string | number | null)[]) {
     return Array.from(this.sql.exec(query, ...args))[0];
@@ -23,6 +25,7 @@ export class Registry {
     this.sql.exec("DELETE FROM players WHERE last_seen < ? AND total_sent = credited AND id NOT IN (SELECT player_id FROM accounts)", now - 30 * DAY);
     this.sql.exec("DELETE FROM players WHERE last_seen < ? AND id NOT IN (SELECT player_id FROM accounts)", now - 90 * DAY);
     this.sql.exec("DELETE FROM owner_sessions WHERE expires <= ?", now);
+    this.sql.exec("DELETE FROM player_wallet_reports WHERE player_id NOT IN (SELECT id FROM players)");
   }
   async fetch(request: Request) {
     const action = new URL(request.url).pathname;
@@ -33,6 +36,10 @@ export class Registry {
     if (action === "/pulse") {
       const accountId = this.accounts.playerForToken(b.accountToken,now);
       if(b.requireAccount && !accountId) return json({error:"Please sign in."},401);
+      // A tab may have another account's local save after someone signs in
+      // in a different tab. Never acknowledge or deliver into that save.
+      if(accountId && b.expectedAccountId !== accountId) return json({error:"Account changed",accountId},409);
+      if(!accountId && typeof b.expectedAccountId === "string" && b.expectedAccountId) return json({error:"Account changed",accountId:null},409);
       if(!accountId&&!token) return json({error:"Invalid session"},401);
       let player = accountId ? this.one("SELECT id,total_sent,credited FROM players WHERE id=?",accountId) : this.one("SELECT p.id,p.total_sent,p.credited FROM players p LEFT JOIN accounts a ON p.id=a.player_id WHERE p.token_hash=? AND a.player_id IS NULL", token);
       if (!player) {
@@ -43,8 +50,11 @@ export class Registry {
       }
       const ack = Number.isSafeInteger(b.ack) && b.id === player.id ? Math.max(Number(player.credited), Math.min(Number(player.total_sent), Number(b.ack))) : Number(player.credited);
       this.sql.exec("UPDATE players SET last_seen=?, credited=? WHERE id=?", now, ack, String(player.id));
+      if(typeof b.balance==="number"&&Number.isSafeInteger(b.balance)&&b.balance>=0&&b.balance<=LIMIT){
+        this.sql.exec("INSERT INTO player_wallet_reports(player_id,balance,reported_at) VALUES(?,?,?) ON CONFLICT(player_id) DO UPDATE SET balance=excluded.balance,reported_at=excluded.reported_at",String(player.id),b.balance,now);
+      }
       // The player's own response NEVER contains the owner-only nickname.
-      return json({ id: player.id, totalSent: player.total_sent, credited: ack });
+      return json({ id: player.id, totalSent: player.total_sent, credited: ack, registered:Boolean(accountId) });
     }
     if (!token) return json({ error: "Invalid session" }, 401);
     if (action === "/session") {
@@ -60,8 +70,20 @@ export class Registry {
     }
     if (action === "/list") {
       this.prune(now);
-      const players = Array.from(this.sql.exec("SELECT p.id,p.nickname,p.last_seen AS lastSeen,(p.total_sent-p.credited) AS pending,a.email FROM players p LEFT JOIN accounts a ON a.player_id=p.id ORDER BY (a.email IS NOT NULL) DESC,p.last_seen DESC LIMIT 1000"));
+      const players = Array.from(this.sql.exec("SELECT p.id,p.nickname,p.last_seen AS lastSeen,p.total_sent AS sent,p.credited AS received,(p.total_sent-p.credited) AS pending,a.email,w.balance,w.reported_at AS balanceAt FROM players p LEFT JOIN accounts a ON a.player_id=p.id LEFT JOIN player_wallet_reports w ON w.player_id=p.id ORDER BY (a.email IS NOT NULL) DESC,p.last_seen DESC LIMIT 1000"));
       return json({ players, now });
+    }
+    if (action === "/move-gift") {
+      if(typeof b.id!=="string"||typeof b.targetId!=="string"||b.id===b.targetId)return json({error:"Choose a different registered player."},400);
+      const source=this.one("SELECT p.id,p.total_sent,p.credited FROM players p LEFT JOIN accounts a ON a.player_id=p.id WHERE p.id=? AND a.player_id IS NULL",b.id);
+      const target=this.one("SELECT p.id,p.total_sent,p.credited FROM players p JOIN accounts a ON a.player_id=p.id WHERE p.id=?",b.targetId);
+      if(!source||!target)return json({error:"Choose an old guest and a registered player."},400);
+      const amount=Number(source.total_sent)-Number(source.credited);
+      if(amount<=0)return json({error:"No coins are waiting on that guest ID."},400);
+      if(Number(target.total_sent)-Number(target.credited)+amount>LIMIT)return json({error:"The registered player already has too many coins waiting."},409);
+      // One atomic update cannot lose coins between the old and new account.
+      this.sql.exec("UPDATE players SET total_sent=CASE WHEN id=? THEN credited ELSE total_sent+? END WHERE id IN (?,?)",b.id,amount,b.id,b.targetId);
+      return json({ok:true,amount});
     }
     if (action === "/name" || action === "/grant") {
       if (typeof b.id !== "string") return json({ error: "Choose a player" }, 400);
@@ -74,6 +96,7 @@ export class Registry {
         if (typeof b.amount !== "number" || !Number.isSafeInteger(b.amount) || b.amount < 1 || b.amount > LIMIT) return json({ error: "Send 1–9000 game coins" }, 400);
         if (Number(player.total_sent) - Number(player.credited) + b.amount > LIMIT) return json({ error: "That player already has too many coins waiting" }, 409);
         this.sql.exec("UPDATE players SET total_sent=total_sent+? WHERE id=?", b.amount, b.id);
+        return json({ok:true,pending:Number(player.total_sent)-Number(player.credited)+b.amount});
       }
       return json({ ok: true });
     }
