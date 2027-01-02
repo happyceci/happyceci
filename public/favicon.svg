@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Happyceci — rainbow C</title>
+  <defs>
+    <linearGradient id="rainbow" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop offset="0%" stop-color="#ff526e"/>
+      <stop offset="17%" stop-color="#ff8b48"/>
+      <stop offset="34%" stop-color="#f6ca32"/>
+      <stop offset="50%" stop-color="#39c974"/>
+      <stop offset="67%" stop-color="#27b9ea"/>
+      <stop offset="83%" stop-color="#687bf3"/>
+      <stop offset="100%" stop-color="#bb59eb"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="13" fill="url(#rainbow)"/>
+  <path d="M44 18 A19 19 0 1 0 44 48" fill="none" stroke="#34235c" stroke-opacity=".23" stroke-width="12" stroke-linecap="round" transform="translate(0 1)"/>
+  <path d="M44 18 A19 19 0 1 0 44 48" fill="none" stroke="white" stroke-width="10" stroke-linecap="round"/>
+</svg>
