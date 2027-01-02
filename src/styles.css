@@ -1498,3 +1498,19 @@ body {
 .home-page:has(.shop-stage:target) .saved-pet,
 .shop-stage .shop-item-icon,
 .shop-stage .shop-pet-companion { animation: none; transform: none; }
+
+/* Keep the green +1 on top of the pet for the full three-second feed reward. */
+.garden-following-pet .pet-feed-feedback {
+  z-index: 8;
+  color: #078c2a;
+  font-size: clamp(1.85rem, 4.5vw, 2.6rem);
+  font-weight: 950;
+  white-space: nowrap;
+  bottom: calc(100% + 6px);
+  text-shadow: 2px 2px #fff, -2px 2px #fff, 2px -2px #fff, -2px -2px #fff, 0 2px 5px #0004;
+}
+.home-page:has(.studio-stage:target) .garden-following-pet .pet-feed-feedback {
+  top: 0;
+  bottom: auto;
+  left: -10px;
+}

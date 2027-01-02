@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { catalog, hasGarden, hasBloom, shopItem, purchaseBlock, repeatable, MAX_COINS, STAR_VALUE, MATURE, PET_MATURE, petInfo, salePrice, availableFood, isHungry, type ShopItem, type Economy, type ActionResult } from "./shopEconomy";
 
 type Buy = (id: string) => ActionResult;
@@ -44,6 +44,7 @@ export function GardenFollower({ economy, clear, snack }: { economy: Economy; cl
   const [open, setOpen] = useState(false);
   const [flash, setFlash] = useState(0);
   const [snackError, setSnackError] = useState("");
+  const petMenu = useRef<HTMLElement>(null);
   const now = useHungerClock(!!pet);
   useEffect(() => {
     if (!flash) return;
@@ -51,10 +52,29 @@ export function GardenFollower({ economy, clear, snack }: { economy: Economy; cl
     return () => window.clearTimeout(timer);
   }, [flash]);
   useEffect(() => {
-    const close = () => { setOpen(false); setSnackError(""); };
+    setOpen(false);
+    setSnackError("");
+    setFlash(0);
+  }, [pet?.id]);
+  useEffect(() => {
+    if (!open) return;
+    function close() { setOpen(false); setSnackError(""); }
+    function onOutside(event: PointerEvent) {
+      const menu = petMenu.current;
+      if (menu && !event.composedPath().includes(menu)) close();
+    }
+    function onEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") close();
+    }
+    document.addEventListener("pointerdown", onOutside, true);
+    document.addEventListener("keydown", onEscape);
     window.addEventListener("hashchange", close);
-    return () => window.removeEventListener("hashchange", close);
-  }, []);
+    return () => {
+      document.removeEventListener("pointerdown", onOutside, true);
+      document.removeEventListener("keydown", onEscape);
+      window.removeEventListener("hashchange", close);
+    };
+  }, [open]);
   if (!pet) return null;
   const hungry = isHungry(pet, now);
   const strawberries = availableFood(economy, "strawberry");
@@ -64,13 +84,13 @@ export function GardenFollower({ economy, clear, snack }: { economy: Economy; cl
     if (result.ok) { setSnackError(""); setFlash(n => n + 1); setOpen(false); }
     else { setSnackError(result.message); setOpen(true); }
   }
-  return <aside className="saved-pet garden-following-pet" aria-label="Your animal companion">
+  return <aside ref={petMenu} className="saved-pet garden-following-pet" aria-label="Your animal companion">
     {hungry && !open && <button type="button" className="pet-hunger-bubble" aria-label={"Feed " + pet.name + " a strawberry"} onClick={feedNow}>🍓</button>}
-    {flash > 0 && <span key={flash} className="pet-feed-feedback" role="status" aria-label="Pet fed">+1</span>}
-    <button type="button" className="saved-pet-toggle garden-following-toggle" aria-label={"My pet: " + pet.name} aria-expanded={open} onClick={() => { setSnackError(""); setOpen(!open); }}>
+    {flash > 0 && <span key={flash} className="pet-feed-feedback" role="status" aria-label="Pet fed, plus one">+1</span>}
+    <button type="button" className="saved-pet-toggle garden-following-toggle" aria-label={"My pet: " + pet.name} aria-expanded={open} aria-controls={open ? "garden-follower-actions" : undefined} onClick={() => { setSnackError(""); setOpen(value => !value); }}>
       <span role="img" aria-label={pet.name}>{pet.icon}</span>
     </button>
-    {open && <div className="saved-pet-actions garden-following-actions">
+    {open && <div id="garden-follower-actions" className="saved-pet-actions garden-following-actions">
       {hungry ? <button type="button" className="care-feed-button" onClick={feedNow}>🍓 Feed pet ({strawberries})</button> : <span className="pet-full-label">Pet is full!</span>}
       {snackError && <span className="pet-full-label" role="status">{snackError}</span>}
       <button className="return-pet-button" type="button" onClick={() => {
