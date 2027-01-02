@@ -76,7 +76,7 @@ export function cravingInfo(food: Craving) { return cravingDetails[food]; }
 export type Economy = {
   coins: number; spentStars: number; owned: Record<string, number>; plants: GardenPlant[];
   activePet: string | null; activeCan: string | null; activeDecor: string | null; placedDecor?: string[]; nextPlantId: number;
-  gardenReady: boolean; gardenStored?: boolean; gardenFortified?: boolean; fenceHoles?: number; fenceCheckedDay?: string; fenceNeedsCheck?: boolean; gardenMess?: GardenMess[]; nextMessId?: number; food: Record<string, number>; animals: GardenAnimal[]; companionPet: string | null; drawnPetHidden: boolean;
+  gardenReady: boolean; gardenStored?: boolean; gardenFortified?: boolean; fenceHoles?: number; fenceDamage?: number[]; fenceCheckedDay?: string; fenceNeedsCheck?: boolean; gardenMess?: GardenMess[]; nextMessId?: number; food: Record<string, number>; animals: GardenAnimal[]; companionPet: string | null; drawnPetHidden: boolean;
 };
 export type ActionResult = { ok: boolean; message: string };
 type Change = ActionResult & { next: Economy };
@@ -93,6 +93,11 @@ function withDecorations(e: Economy, ids: string[]): Economy {
 export function hasGarden(e: Economy) { return !!e.owned.garden && !e.gardenStored; }
 export function hasBloom(e: Economy) { return hasGarden(e) && (e.gardenReady || e.plants.some(plant => plant.growth >= MATURE)); }
 export function repeatable(item: ShopItem) { return ["pet", "plant", "pot", "supply"].includes(item.kind); }
+// New saves keep the exact damaged slots; old saves used only a count.
+export function fenceHoleSlots(e: Pick<Economy, "fenceDamage" | "fenceHoles">): number[] {
+  if (Array.isArray(e.fenceDamage)) return [...new Set(e.fenceDamage.filter(slot => Number.isInteger(slot) && slot >= 0 && slot < 3))].sort((a, b) => a - b);
+  return Array.from({ length: clampInt(e.fenceHoles, 3) }, (_, slot) => slot);
+}
 export function readEconomy(value: unknown, earnedStars: number): Economy {
   if (!value || typeof value !== "object") return emptyEconomy;
   const data = value as Partial<Economy> & { petGrowth?: Record<string, number> };
@@ -148,7 +153,7 @@ export function readEconomy(value: unknown, earnedStars: number): Economy {
   }
   const retiredLightsRefund = clampInt(data.owned?.lights, 1) * 700;
   return { gardenFortified: data.gardenFortified === true, gardenMess,
-    fenceHoles: clampInt(data.fenceHoles, 3),
+    fenceHoles: fenceHoleSlots(data).length, fenceDamage: fenceHoleSlots(data),
     fenceCheckedDay: typeof data.fenceCheckedDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(data.fenceCheckedDay) ? data.fenceCheckedDay : undefined,
     fenceNeedsCheck: data.fenceNeedsCheck === true,
     nextMessId: gardenMess.reduce((max, mess) => Math.max(max, mess.id + 1), Math.max(1, clampInt(data.nextMessId, Number.MAX_SAFE_INTEGER - 1))),
@@ -487,50 +492,20 @@ export function fortifyGarden(e: Economy): Change {
   if (!hasGarden(e)) return fail(e, "Buy or restore your garden first.");
   if (e.gardenFortified) return fail(e, "Your garden is already protected!");
   if (e.coins < GARDEN_PROTECTION_PRICE) return fail(e, "You need " + GARDEN_PROTECTION_PRICE + " coins.");
-  return success({ ...e, coins: e.coins - GARDEN_PROTECTION_PRICE, gardenFortified: true, fenceHoles: 0, fenceNeedsCheck: false, fenceCheckedDay: localGardenDay() },
-    "Your garden is stronger! Check the fence for holes every day.");
+  return success({ ...e, coins: e.coins - GARDEN_PROTECTION_PRICE, gardenFortified: true, fenceHoles: 0, fenceDamage: [], fenceNeedsCheck: false, fenceCheckedDay: localGardenDay() },
+    "Your stronger fence is less likely to get holes!");
 }
 export function wolfVisit(e: Economy, roll: number, choice: number): Change {
   if (!hasGarden(e)) return fail(e, "The garden is closed.");
-  const holes = e.fenceHoles ?? 0;
-  if (e.gardenFortified && holes === 0) {
-    const damage = roll < .35;
-    return success({ ...e, fenceHoles: Math.min(3, holes + (damage ? 1 : 0)), fenceNeedsCheck: true },
-      "The wolf hit your fence, but stayed outside! Check for holes.");
-  }
-  // An unrepaired hole can let a wolf in; the next inspection is due after any hit.
-  if (e.gardenFortified) e = { ...e, fenceNeedsCheck: true };
-  const animals = e.animals.filter(p => !p.stored && p.id !== e.companionPet && p.kind !== "bird");
-  const planted = e.plants.filter(p => !p.stored);
-  // Protect the only unbloomed tutorial flower, so a new player cannot get stuck.
-  const plants = planted.filter(() => e.gardenReady || e.plants.length > 1);
-  const eatAnimal = animals.length > 0 && (roll < .30 || (!plants.length && roll < .40));
-  const eatPlant = plants.length > 0 && (roll < .15 || (roll >= .30 && roll < .50) || (!animals.length && roll < .50));
-  if (eatAnimal || eatPlant) {
-    let next = e;
-    const eaten: string[] = [];
-    if (eatAnimal) {
-      const victim = animals[Math.min(animals.length - 1, Math.max(0, Math.floor(choice * animals.length)))];
-      eaten.push(petInfo(e, victim.id)?.name ?? "animal");
-      next = removeAnimal(next, victim.id, victim.kind);
-    }
-    if (eatPlant) {
-      const victim = plants[Math.min(plants.length - 1, Math.max(0, Math.floor(choice * plants.length)))];
-      eaten.push(shopItem(victim.kind)?.name ?? "plant");
-      const owned = { ...next.owned };
-      if (victim.pot) owned[victim.pot] = (owned[victim.pot] || 0) + 1;
-      next = { ...next, owned, plants: next.plants.filter(p => p.id !== victim.id) };
-    }
-    return success(next, "The wolf got into the garden and ate your " + eaten.join(" and ") + "! Check your fence for holes.");
-  }
-  const dirty = e.gardenMess ?? [];
-  const nextMessId = Math.max(1, e.nextMessId ?? 1, ...dirty.map(mess => mess.id + 1));
-  const count = Math.min(36 - dirty.length, choice < .5 ? 2 : 3);
-  const newMess: GardenMess[] = Array.from({ length: Math.max(0, count) }, (_, i) => ({
-    id: nextMessId + i, kind: messKinds[(Math.floor(roll * 10) + i) % messKinds.length],
-  }));
-  return success({ ...e, gardenMess: [...dirty, ...newMess], nextMessId: nextMessId + newMess.length },
-    "The wolf made a mess! Tap the dirty spots, then tap Clean.");
+  // Even the basic fence always stops the wolf. Only the fence can be damaged.
+  const holes = fenceHoleSlots(e);
+  const intact = [0, 1, 2].filter(slot => !holes.includes(slot));
+  const damage = intact.length > 0 && roll < (e.gardenFortified ? .35 : .65);
+  if (!damage) return success(e, "The wolf stayed outside your fence. Your garden is safe!");
+  const slot = intact[Math.min(intact.length - 1, Math.max(0, Math.floor(choice * intact.length)))];
+  const fenceDamage = [...holes, slot].sort((a, b) => a - b);
+  return success({ ...e, fenceDamage, fenceHoles: fenceDamage.length, fenceNeedsCheck: false },
+    "The wolf made a hole in the fence, but stayed outside. Tap the hole to fix it!");
 }
 export function cleanGardenMess(e: Economy, id: number): Change {
   if (!hasGarden(e) || !(e.gardenMess ?? []).some(mess => mess.id === id)) return fail(e, "That spot is already clean.");
@@ -541,14 +516,16 @@ export function localGardenDay(date = new Date()) {
   return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
 }
 export function inspectFence(e: Economy, day = localGardenDay()): Change {
-  if (!hasGarden(e) || !e.gardenFortified) return fail(e, "Make your garden stronger first.");
-  const holes = e.fenceHoles ?? 0;
-  return success({ ...e, fenceCheckedDay: day, fenceNeedsCheck: false }, holes ? "You found " + holes + (holes === 1 ? " hole!" : " holes!") + " Repair the fence to keep wolves out." : "No holes! Your fence is strong.");
+  if (!hasGarden(e)) return fail(e, "Open your garden first.");
+  const holes = fenceHoleSlots(e).length;
+  return success({ ...e, fenceCheckedDay: day, fenceNeedsCheck: false }, holes ? "You found " + holes + (holes === 1 ? " hole!" : " holes!") + " Tap each hole to fix it." : "No holes! Your fence is strong.");
 }
-export function repairFence(e: Economy): Change {
-  if (!hasGarden(e) || !e.gardenFortified) return fail(e, "Make your garden stronger first.");
-  if (e.fenceNeedsCheck || e.fenceCheckedDay !== localGardenDay()) return fail(e, "Check the fence for holes first.");
-  const holes = e.fenceHoles ?? 0;
-  if (!holes) return fail(e, "There are no holes to repair.");
-  return success({ ...e, fenceHoles: holes - 1 }, holes === 1 ? "All holes repaired! Your fence is strong again." : "One hole repaired!");
+export function repairFence(e: Economy, slot?: number): Change {
+  if (!hasGarden(e)) return fail(e, "Open your garden first.");
+  const holes = fenceHoleSlots(e);
+  const target = slot ?? holes[0];
+  if (!holes.includes(target)) return fail(e, "That hole is already fixed.");
+  const fenceDamage = holes.filter(hole => hole !== target);
+  return success({ ...e, fenceDamage, fenceHoles: fenceDamage.length, fenceNeedsCheck: false, fenceCheckedDay: localGardenDay() },
+    fenceDamage.length === 0 ? "All holes fixed! Your fence is strong again." : "Hole fixed!");
 }

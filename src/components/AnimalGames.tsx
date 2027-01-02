@@ -217,7 +217,7 @@ export function usePrizeProgress() {
     restore: (target: ManageTarget) => apply(e => restoreStored(e, target)),
     fortify: () => apply(fortifyGarden),
     inspect: () => apply(e => inspectFence(e)),
-    repair: () => apply(repairFence),
+    repair: (slot?: number) => apply(e => repairFence(e, slot)),
     wolf: () => apply(e => wolfVisit(e, Math.random(), Math.random())),
     clean: (id: number) => apply(e => cleanGardenMess(e, id)),
     sell: (target: number) => apply(e => sellPlant(e, target)),

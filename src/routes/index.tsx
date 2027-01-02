@@ -345,14 +345,14 @@ function Home() {
             <p>When a golden gift is next, wrong matches lower your chance of getting it: 100%, 80%, 60% and so on. You will still win a red gift if you don't get the golden one.</p>
             <p>After winning, return to the game menu and tap <strong>Get prize</strong>. Your prizes can include drawing tools, molds and stars.</p>
             <p><strong>1 ⭐ = 100 🪙</strong> Tap Exchange stars on the game menu to turn stars into coins. Use coins in Duck's Shop to buy pets, a garden and gardening tools.</p>
-            <p><strong>Protect your garden:</strong> A wolf can visit while you play. Spend 500 coins on Make garden stronger to build a fence. Check it for holes daily and after every wolf visit, and repair any holes for free. Tap a dirty spot, then tap Clean to tidy the garden.</p>
+            <p><strong>Protect your garden:</strong> A wolf can walk outside your fence, but it cannot come inside. Tap any hole once to fix it for free. Spend 500 coins on Make garden stronger to get fewer holes. Tap a dirty spot, then tap Clean to tidy the garden.</p>
           </div>
           <a className="prize-action" href="#animal-play">Start</a>
         </div>
       </section>
       <AnimalGames onWin={prizes.win} matchWins={prizes.progress.matchWins} nextSpecial={prizes.progress.won % 2 === 1} />
       <ShopScene economy={economy} buy={prizes.buy} use={prizes.use} manage={prizes.manage} />
-      <GardenScene helpDragon={prizes.helpDragon} economy={economy} use={prizes.use} water={prizes.water} fortify={prizes.fortify} inspect={prizes.inspect} repair={prizes.repair} wolf={prizes.wolf} clean={prizes.clean} manage={prizes.manage} restore={prizes.restore} adoptBird={prizes.adoptBird} releaseBird={prizes.releaseBird} harvest={prizes.harvest} feed={prizes.feedAnimal} choose={prizes.chooseCompanion} snack={prizes.feedSnack} clear={prizes.clearCompanion} />
+      <GardenScene helpDragon={prizes.helpDragon} economy={economy} use={prizes.use} water={prizes.water} fortify={prizes.fortify} repair={prizes.repair} wolf={prizes.wolf} clean={prizes.clean} manage={prizes.manage} restore={prizes.restore} adoptBird={prizes.adoptBird} releaseBird={prizes.releaseBird} harvest={prizes.harvest} feed={prizes.feedAnimal} choose={prizes.chooseCompanion} snack={prizes.feedSnack} clear={prizes.clearCompanion} />
       <section id="game-selection" className="game-selection" aria-label="Game selection">
         <a className="back-button" href="#home" aria-label="Go back to HAPPY CECI">
           <span aria-hidden="true">←</span> Go back
