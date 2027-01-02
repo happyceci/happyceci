@@ -1,4 +1,4 @@
-// One new drawing prize for each of the first fourteen victories claimed.
+// One new drawing prize for each of the first fifteen victories claimed.
 export const drawingPrizes = [
   { tool: "rainbow", name: "Rainbow pencil", icon: "🌈", tint: "#f5d9fa" },
   { tool: "star", name: "Star mold", icon: "☆", tint: "#d2b2ef" },
@@ -14,10 +14,11 @@ export const drawingPrizes = [
   { tool: "sparkle", name: "Sparkle mold", icon: "✧", tint: "#ffe39a" },
   { tool: "confetti", name: "Confetti pen", icon: "🎉", tint: "#ffd4e6" },
   { tool: "glow", name: "Glow marker", icon: "✨", tint: "#c2efbd" },
+  { tool: "ruler", name: "Ruler", icon: "📏", tint: "#f7d27e" },
 ] as const;
 
 export type PrizeTool = typeof drawingPrizes[number]["tool"];
-export type MoldTool = Exclude<PrizeTool, "rainbow" | "confetti" | "glow">;
+export type MoldTool = Exclude<PrizeTool, "rainbow" | "confetti" | "glow" | "ruler">;
 
 // Closed, normalized outlines for a perfect, repeatable single stamp.
 const moldPaths: Record<MoldTool, string> = {
@@ -41,3 +42,4 @@ export function moldPath(tool: MoldTool) { return moldPaths[tool]; }
 export function drawingPrize(tool: PrizeTool) {
   return drawingPrizes.find((item) => item.tool === tool)!;
 }
+

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 
 import { removeOutsidePaper } from "./petImage";
+import { createDrawingSound } from "./drawingSound";
 import { drawingPrizes, drawingPrize, isMoldTool, moldPath, type PrizeTool } from "./prizeCatalog";
 
 type Tool = "pencil" | "marker" | "eraser" | PrizeTool;
 type Brush = { tool: Tool; color: string };
 type Point = { x: number; y: number };
-type Gesture = { pointerId: number; brush: Brush; started: boolean; last: Point | null; distance: number };
+type Gesture = { pointerId: number; brush: Brush; started: boolean; last: Point | null; distance: number; lineStart?: Point };
+type RulerPreview = { start: Point; end: Point; color: string };
 type Ghost = { x: number; y: number; brush: Brush };
 const colors = [
   ["Black", "#26232c"], ["Red", "#e63d43"], ["Orange", "#f58a26"],
@@ -37,6 +39,30 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
   const [undoCount, setUndoCount] = useState(0);
   const [ghost, setGhost] = useState<Ghost | null>(null);
   const [status, setStatus] = useState("");
+  const [rulerPreview, setRulerPreview] = useState<RulerPreview | null>(null);
+  const sound = useRef<ReturnType<typeof createDrawingSound> | null>(null);
+  if (!sound.current) sound.current = createDrawingSound();
+
+  useEffect(() => {
+    const feedback = sound.current!;
+    void feedback.prepare();
+    function cancel() {
+      feedback.stop();
+      gesture.current = null;
+      setGhost(null);
+      setRulerPreview(null);
+    }
+    function onVisibility() { if (document.hidden) cancel(); }
+    window.addEventListener("blur", cancel);
+    window.addEventListener("hashchange", cancel);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("blur", cancel);
+      window.removeEventListener("hashchange", cancel);
+      document.removeEventListener("visibilitychange", onVisibility);
+      feedback.dispose();
+    };
+  }, []);
 
   useEffect(() => {
     if (!hasSavedPet) setStatus((message) => message.startsWith("Your pet") ? "" : message);
@@ -138,10 +164,19 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
     return distance + length;
   }
 
-  function extend(x: number, y: number, g: Gesture) {
+  function extend(x: number, y: number, g: Gesture, playSound = true) {
     const point = pointOnPaper(x, y);
     if (!point) {
-      g.last = null;
+      if (g.brush.tool !== "ruler") g.last = null;
+      sound.current?.stop();
+      return;
+    }
+    const movement = g.last ? Math.hypot(point.x - g.last.x, point.y - g.last.y) : 8;
+    if (g.brush.tool === "ruler") {
+      g.lineStart ??= point;
+      g.last = point;
+      setRulerPreview({ start: g.lineStart, end: point, color: g.brush.color });
+      if (playSound && movement > .3) sound.current?.stroke("ruler", movement);
       return;
     }
     const ctx = canvas.current?.getContext("2d", { willReadFrequently: true });
@@ -152,6 +187,7 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
       setStatus("");
     }
     g.distance = paint(ctx, g.brush, g.last, point, g.distance);
+    if (playSound && movement > .3) sound.current?.stroke(g.brush.tool, movement);
     if (g.brush.tool === "rainbow" || g.brush.tool === "confetti") rainbowDistance.current = g.distance;
     g.last = point;
   }
@@ -159,6 +195,7 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
   function onPaperDown(event: ReactPointerEvent<HTMLCanvasElement>) {
     if (gesture.current || event.button !== 0) return;
     event.preventDefault();
+    sound.current?.unlock();
     const selected = brushRef.current;
     const g: Gesture = { pointerId: event.pointerId, brush: selected, started: false, last: null, distance: rainbowDistance.current };
     gesture.current = g;
@@ -169,6 +206,7 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
 
   function onToolDown(event: ReactPointerEvent<HTMLButtonElement>, next: Brush) {
     if (gesture.current || event.button !== 0) return;
+    sound.current?.unlock();
     selectBrush(next);
     gesture.current = { pointerId: event.pointerId, brush: next, started: false, last: null, distance: rainbowDistance.current };
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -188,7 +226,26 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
   function onEnd(event: ReactPointerEvent<HTMLElement>) {
     const g = gesture.current;
     if (!g || event.pointerId !== g.pointerId) return;
-    if (event.type === "pointerup") extend(event.clientX, event.clientY, g);
+    if (g.brush.tool === "ruler") {
+      if (event.type === "pointerup") {
+        sound.current?.unlock();
+        const end = pointOnPaper(event.clientX, event.clientY) ?? g.last;
+        const start = g.lineStart;
+        const ctx = canvas.current?.getContext("2d", { willReadFrequently: true });
+        if (ctx && start && end && Math.hypot(end.x - start.x, end.y - start.y) > .3) {
+          remember(ctx);
+          paint(ctx, g.brush, start, end, 0);
+          setStatus("");
+        }
+      }
+      setRulerPreview(null);
+      sound.current?.stop();
+    } else if (event.type === "pointerup") {
+      sound.current?.unlock();
+      const stamp = isMoldTool(g.brush.tool);
+      extend(event.clientX, event.clientY, g, stamp);
+      if (!stamp) sound.current?.stop();
+    } else sound.current?.stop();
     gesture.current = null;
     setGhost(null);
   }
@@ -253,7 +310,7 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
   }
 
   function colorBrush(color: string): Brush {
-    return { tool: isMoldTool(brushRef.current.tool) || brushRef.current.tool === "glow" ? brushRef.current.tool : "pencil", color };
+    return { tool: isMoldTool(brushRef.current.tool) || brushRef.current.tool === "glow" || brushRef.current.tool === "ruler" ? brushRef.current.tool : "pencil", color };
   }
 
   function toolButton(label: string, next: Brush) {
@@ -303,7 +360,7 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
                 type="button"
                 aria-label={`${name} pencil`}
                 title={`${name} pencil`}
-                aria-pressed={(brush.tool === "pencil" || brush.tool === "glow" || isMoldTool(brush.tool)) && brush.color === color}
+                aria-pressed={(brush.tool === "pencil" || brush.tool === "glow" || brush.tool === "ruler" || isMoldTool(brush.tool)) && brush.color === color}
                 onClick={() => selectBrush(colorBrush(color))}
                 onPointerDown={(event) => onToolDown(event, colorBrush(color))}
                 onPointerMove={onMove}
@@ -318,7 +375,7 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
           {claimedPrizes > 0 && <div className="studio-reward-tools" aria-label="Prize tools">
             {drawingPrizes.slice(0, claimedPrizes).map((item) => toolButton(item.name, { tool: item.tool, color: item.tool === "rainbow" ? "#e63d43" : item.tool === "confetti" ? "#ed5792" : brush.color }))}
           </div>}
-          <p className="studio-hint">{isMoldTool(brush.tool) ? "Pick a color, then tap the paper or drag the mold to draw the shape. Choose Pencil to draw freely." : "Pick a tool or drag it onto the paper."}</p>
+          <p className="studio-hint">{brush.tool === "ruler" ? "Pick a color. Drag across the paper, then lift to draw a straight line." : isMoldTool(brush.tool) ? "Pick a color, then tap the paper or drag the mold to draw the shape. Choose Pencil to draw freely." : "Pick a tool or drag it onto the paper."}</p>
         </div>
         <div className="studio-workspace">
           <div className="studio-paper">
@@ -335,6 +392,13 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
               onPointerLeave={() => { if (!gesture.current) setGhost(null); }}
               onContextMenu={(event) => event.preventDefault()}
             />
+            {rulerPreview && <span aria-hidden="true" className="studio-ruler-preview" style={{
+              left: (rulerPreview.start.x / width * 100) + "%",
+              top: (rulerPreview.start.y / height * 100) + "%",
+              width: (Math.hypot(rulerPreview.end.x - rulerPreview.start.x, rulerPreview.end.y - rulerPreview.start.y) / width * 100) + "%",
+              backgroundColor: rulerPreview.color,
+              transform: "rotate(" + Math.atan2(rulerPreview.end.y - rulerPreview.start.y, rulerPreview.end.x - rulerPreview.start.x) + "rad) translateY(-50%)",
+            }} />}
           </div>
           <div className="studio-actions">
             <button className="studio-action" type="button" onClick={undo} disabled={!undoCount}>Undo</button>
@@ -352,3 +416,4 @@ export function PetStudio({ onSave, hasSavedPet, claimedPrizes }: { onSave: (pet
     </section>
   );
 }
+
